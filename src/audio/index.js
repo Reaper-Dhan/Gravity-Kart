@@ -27,7 +27,7 @@ export function createAudio({ context } = {}) {
   const karts = gain(world);
 
   // reverb: an impulse of decaying noise, the one sound here that is not a recording
-  const echo = gain(null, 0.04);
+  const echo = gain(null, 0);
   const convolver = node(ctx.createConvolver(), gain(world, 0.9));
   const impulse = ctx.createBuffer(2, Math.floor(ctx.sampleRate * 1.6), ctx.sampleRate);
   for (let c = 0; c < 2; c++) {
@@ -36,7 +36,9 @@ export function createAudio({ context } = {}) {
     for (let i = 0; i < d.length; i++) { low += (Math.random() * 2 - 1 - low) * 0.45; d[i] = low * Math.exp((-i / ctx.sampleRate) * 4.2) * (i > ctx.sampleRate * 0.012 ? 1 : 0); }
   }
   convolver.buffer = impulse;
-  karts.connect(echo).connect(convolver);
+  karts.connect(echo); // joined to the reverb only where there is an echo: it costs as much as all karts together
+  let echoing = false, dry = 0;
+  const reverb = {};
 
   const voices = new Map();
   const ear = { x: 0, y: 0, z: 0, rx: 1, ry: 0, rz: 0 };
@@ -93,7 +95,6 @@ export function createAudio({ context } = {}) {
     final = false;
     track = TRACK_IDS.includes(next) ? getTrack(next) : null;
     karts.gain.setTargetAtTime(track ? 1 : 0.18, ctx.currentTime, 0.1);
-    echo.gain.setTargetAtTime(0.04, ctx.currentTime, 0.1);
     tune = next ? `music_${track?.def.sounds ?? next}` : null; // a map may borrow another's music
     if (!tune) return;
     bank.load(tune);
@@ -173,7 +174,10 @@ export function createAudio({ context } = {}) {
       leadS = s.s;
       progress = (s.s - track.startS) / (track.finishS - track.startS);
       track.frame(s.s, frame);
-      ease(beds, 'echo', echo.gain, ECHO[frame.feature] ?? 0.04, ctx.currentTime, 0.25);
+      const wet = ECHO[frame.feature] ?? 0;
+      dry = wet ? 0 : dry + dt;
+      if (wet && !echoing) { echo.connect(convolver); echoing = true; } else if (echoing && dry > 3) { echo.disconnect(); echoing = false; }
+      ease(reverb, 'echo', echo.gain, wet, ctx.currentTime, 0.25);
     },
     listener(camera) {
       const m = camera.matrixWorld.elements;

@@ -10,7 +10,7 @@ Play it at https://games.r34p3r-dhan.in/gravity-kart/
 | ![Kaltenpass](docs/alpine.jpg) | ![Dry Creek Mesa](docs/mesa.jpg) |
 | ![Old Harbour](docs/town.jpg) | ![Mount Ember](docs/ember.jpg) |
 
-- Five courses of 2.3 to 3.2 km from line to finish: a narrow deck on stilts over a forest, an alpine pass, a desert canyon, a harbour town at night in the rain, and a volcano.
+- Five courses of 2.3 to 3.2 km from line to finish: a blue deck on stilts over a forest, an alpine pass, a desert canyon, a harbour town at night in the rain, and a volcano.
 - Up to eight racers, people and bots together. Public rooms, private rooms with a code, or solo.
 - Real rigid-body physics: four sprung wheels, tyre slip, load transfer, air drag, slipstream and contact between karts.
 - Weight matters. Sandbags on the road make you heavier, so you roll faster and corner worse. Throw one off to lighten up, and to give the kart behind you something to think about.

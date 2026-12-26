@@ -100,6 +100,7 @@ async function kart(id) {
     detail: mergeGeometries([parts[`body${l}`], ...corners(parts[`wheel${l}`])]),
     paint: parts[`paint${l}`],
   }));
+  for (const lod of lods.slice(1)) lod.whole = mergeGeometries([lod.detail, lod.paint]); // seen from further off: one draw, no clear coat
   for (const lod of lods) lod.shadow = mergeGeometries([lod.detail, lod.paint].map(outline)); // one draw per shadow map
   for (let l = 0; l < 3; l++) { parts[`body${l}`].dispose(); parts[`wheel${l}`].dispose(); }
   parts.plate.setAttribute('uv', parts.plate.getAttribute('kuv'));

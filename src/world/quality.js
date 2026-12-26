@@ -1,12 +1,13 @@
 // Quality tiers. Numbers are budgets for an Intel Iris Xe ("medium" at 1600x900) and upwards.
+// view: metres to which scenery is drawn. Land and sky go on behind it.
 export const QUALITY = {
-  low: { post: false, scale: 0.85, minScale: 0.6, dpr: 1, msaa: 0, ao: false, blur: false, bloom: false, ssr: false,
+  low: { view: 180, post: false, scale: 0.85, minScale: 0.6, dpr: 1, msaa: 0, ao: false, blur: false, bloom: false, ssr: false,
     shadowSize: 1024, shadowFar: 55, chunkQuads: 32, grass: 0, lights: 4, rain: 2500, anisotropy: 2 },
-  medium: { post: true, scale: 1, minScale: 0.85, dpr: 1, msaa: 0, ao: false, blur: true, bloom: true, ssr: true,
+  medium: { view: 280, post: true, scale: 1, minScale: 0.7, dpr: 1, msaa: 0, ao: false, blur: true, bloom: true, ssr: true,
     shadowSize: 1024, shadowFar: 60, chunkQuads: 32, grass: 0.55, lights: 6, rain: 5000, anisotropy: 4 },
-  high: { post: true, scale: 1, minScale: 0.75, dpr: 1.5, msaa: 4, ao: true, blur: true, bloom: true, ssr: true,
+  high: { view: 600, post: true, scale: 1, minScale: 0.75, dpr: 1.5, msaa: 4, ao: true, blur: true, bloom: true, ssr: true,
     shadowSize: 2048, shadowFar: 150, chunkQuads: 32, grass: 1, lights: 10, rain: 9000, anisotropy: 8 },
-  ultra: { post: true, scale: 1, minScale: 0.85, dpr: 2, msaa: 4, ao: true, blur: true, bloom: true, ssr: true,
+  ultra: { view: 1000, post: true, scale: 1, minScale: 0.85, dpr: 2, msaa: 4, ao: true, blur: true, bloom: true, ssr: true,
     shadowSize: 3072, shadowFar: 240, chunkQuads: 64, grass: 1.5, lights: 14, rain: 14000, anisotropy: 16 },
 };
 

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { SURFACES, EDGES, EDGE_OFFSET } from '../core/track.js';
 import { clamp, damp, smooth, lerp, noise2, rng } from '../core/math.js';
 
-const MODES = ['chase', 'close', 'hood', 'helmet', 'tv'];
+const MODES = ['helmet', 'hood', 'chase', 'close', 'tv'];
 const ARM = { chase: { dist: 4.1, height: 1.25, look: 0.45 }, close: { dist: 2.7, height: 0.85, look: 0.4 } };
 const ON_BOARD = { hood: { y: 0.46, z: 0.32, turn: 0.35 }, helmet: { y: 0.62, z: -0.54, turn: 0.55, down: 2 } };
 const ROOFED = /tunnel|gallery|tube|arcade/;

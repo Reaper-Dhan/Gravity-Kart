@@ -89,13 +89,16 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
   scene.environment = sky.env;
   scene.environmentIntensity = mood.env;
   await breathe();
+  const view = { far: q.view }; // changes with the quality
   const ctx = { scene, track, mood, quality: q, materials, noise, time, sunVisibility: land.sunVisibility };
   const shade = createShade(land.shade);
   const road = createRoad(ctx);
   const edges = createEdges(ctx);
   const grass = createGrass(ctx);
   const firstGrass = terrain.grass(grass.add);
-  let lights = createLights(scene, q.lights);
+  // every surface works out every lamp of the pool, lit or not: a map has no more of them than it needs
+  const lampsOf = (tierOf) => Math.min(tierOf.lights, mood.lamps ?? Infinity);
+  let lights = createLights(scene, lampsOf(q));
   const light = (params) => lights.add(params);
   const water = createWater({ ...ctx, seaY: land.seaY, centre: land.centre, light });
   const smoke = createSmoke({ scene, cone: land.cone, noise, time });
@@ -155,7 +158,7 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
   if (dress) {
     try {
       kit = await dress({
-        track, scene, renderer, materials, sun, rng: rng(`${track.id}-dress`), quality: { ...q, name: tier },
+        track, scene, renderer, materials, sun, view, rng: rng(`${track.id}-dress`), quality: { ...q, name: tier },
         add: props.add, instanced: props.instanced, light,
         onUpdate: (fn) => updates.push(fn),
         progress: (p) => { progress('dress', p); precompile(); },
@@ -184,12 +187,13 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
     if (Math.abs(haze - scene.fog.density) > 80) haze = scene.fog.density = track.frame(focus.s).y - mood.fog.below;
     scene.fog.density = haze;
     sky.setBase(haze);
-    props.update(focus);
-    edges.update(focus);
+    props.update(focus, view.far * 1.3);
+    edges.update(focus, view.far);
+    road.update(focus, view.far * 2.2);
     grass.update(t, focus);
     falling.update(dt, focus);
     lights.update(dt, camera, focus);
-    for (const fn of updates) fn(dt, t, focus);
+    for (const fn of updates) fn(dt, t, focus, camera);
   }
 
   function setQuality(next) {
@@ -205,9 +209,10 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
     const before = q;
     q = racing && before.post && !QUALITY[tier].post ? { ...QUALITY[tier], post: true } : QUALITY[tier];
     world.quality = tier;
+    view.far = q.view;
     if (before.lights !== q.lights && !racing) {
       lights.dispose();
-      lights = createLights(scene, q.lights, lights.sources);
+      lights = createLights(scene, lampsOf(q), lights.sources);
     }
     if (before.rain !== q.rain) { falling.dispose(); falling = weather(); }
     apply();

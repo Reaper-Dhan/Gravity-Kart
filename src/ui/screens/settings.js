@@ -49,7 +49,7 @@ export function settingsScreen(ui) {
 
   const PAGE = {
     game: () => [
-      choice('Camera', 'camera', [['chase', 'Chase'], ['close', 'Close'], ['hood', 'Nose'], ['helmet', 'Helmet'], ['tv', 'TV']]),
+      choice('Camera', 'camera', [['helmet', 'First person'], ['hood', 'Nose'], ['chase', 'Behind'], ['close', 'Close'], ['tv', 'TV']]),
       slider('Field of view', 'fov', 55, 90, 1, (v) => `${v}°`),
       choice('Speed', 'units', [['kmh', 'km/h'], ['mph', 'mph']]),
       choice('Motion blur', 'motionBlur', off),

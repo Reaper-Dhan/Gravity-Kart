@@ -18,6 +18,7 @@ export function stilts(kit, { every = 5 } = {}) {
   // the levels of road under a point: [y, metres from their edge]
   const below = (p, top, within) => kit.legs(p.x, p.z, within + 4).filter((l) => l.y < top - 2 && l.out < within);
   const blocked = (y, levels) => levels.some((l) => y > l.y - UNDER - 0.2 && y < l.y + HEADROOM);
+  const unseen = { shadow: false }; // their shadows fall on leaves
   let before = null;
   for (let s = 1; s < track.length; s += every) {
     const half = track.frame(s).half, feet = [];
@@ -27,12 +28,12 @@ export function stilts(kit, { every = 5 } = {}) {
       const out = [0, 1.1, 2.2, 3.3, -half - LEG].find((o) => !below(kit.at(s, side * (half + LEG - 0.15 + o)), top.y, 0.95).length);
       if (out === undefined) { feet.push(null); continue; }
       const head = kit.at(s, side * (half + LEG - 0.15 + out), -0.45), foot = V(head.x, kit.ground(head.x, head.z) - 0.4, head.z);
-      if (out) build.tube(steel, top, head, 0.075, 0.075, 4);
-      if (head.y - foot.y > 0.6) build.tube(steel, foot, head, 0.085, 0.085, 6);
+      if (out) build.tube(steel, top, head, 0.075, 0.075, 4, undefined, unseen);
+      if (head.y - foot.y > 0.6) build.tube(steel, foot, head, 0.085, 0.085, 6, undefined, unseen);
       build.box(steel, kit.matrix(V(foot.x, foot.y + 0.4, foot.z), kit.yawAt(s)), 0, 0.05, 0, 0.5, 0.18, 0.5, [0.8, 0.78, 0.74], { cull: 200, shadow: false });
       feet.push({ head, foot, straight: !out });
     }
-    build.tube(steel, kit.at(s, -half - LEG, -0.55), kit.at(s, half + LEG, -0.55), 0.09, 0.09, 4);
+    build.tube(steel, kit.at(s, -half - LEG, -0.55), kit.at(s, half + LEG, -0.55), 0.09, 0.09, 4, undefined, unseen);
     const [l, r] = feet;
     const brace = (a, b, step, levels) => {
       if (!a || !b) return;
@@ -42,7 +43,7 @@ export function stilts(kit, { every = 5 } = {}) {
       for (let y = top; y > low; y -= step) {
         const next = Math.max(low, y - step);
         flip = !flip;
-        if (!blocked(y, levels)) build.tube(steel, p(a, y), p(b, y), 0.045, 0.045, 4, undefined, { cull: 400 });
+        if (!blocked(y, levels)) build.tube(steel, p(a, y), p(b, y), 0.045, 0.045, 4, undefined, { cull: 400, shadow: false });
         if (y - next > 0.8 && ![0, 0.25, 0.5, 0.75, 1].some((t) => blocked(y + (next - y) * t, levels))) build.tube(steel, p(flip ? a : b, y), p(flip ? b : a, next), 0.032, 0.032, 3, undefined, { cull: 400, shadow: false });
       }
     };
@@ -56,6 +57,8 @@ export function stilts(kit, { every = 5 } = {}) {
 
 export function railings(kit, { skip = () => false } = {}) {
   const { track, build } = kit, steel = steelOf(kit), pale = [1.25, 1.25, 1.22];
+  const round = kit.quality === 'high' || kit.quality === 'ultra' ? 5 : 3; // a pipe of 4 cm is a few pixels wide
+  const thin = { shadow: round > 3 };
   for (const s of [0, track.length]) for (const h of [0.42, 0.82, 1.2]) { // across both ends
     const w = track.frame(s).half + RAIL;
     build.tube(steel, kit.at(s, -w, h), kit.at(s, w, h), 0.026, 0.026, 5, pale);
@@ -64,9 +67,9 @@ export function railings(kit, { skip = () => false } = {}) {
     const point = (s, h) => kit.at(s, side * (track.frame(s).half + RAIL), h);
     for (let s = 0; s < track.length; s += 2) {
       if (skip(s, side)) continue;
-      build.tube(steel, point(s, -0.5), point(s, 1.24), 0.042, 0.042, 4, pale);
+      build.tube(steel, point(s, -0.5), point(s, 1.24), 0.042, 0.042, round > 3 ? 4 : 3, pale, thin);
       const e = Math.min(track.length, s + 2);
-      for (const [h, r] of [[0.42, 0.02], [0.82, 0.02], [1.2, 0.026]]) build.tube(steel, point(s, h), point(e, h), r, r, 5, pale);
+      for (const [h, r] of [[0.42, 0.02], [0.82, 0.02], [1.2, 0.026]]) build.tube(steel, point(s, h), point(e, h), r, r, round, pale, thin);
     }
   }
 }
@@ -110,11 +113,11 @@ export function tyreRows(kit, { gap = 0.65 } = {}) {
     const dust = rand() * rand(), c = 0.022 + dust * 0.085;
     items.push({ x: p.x, y: p.y, z: p.z, yaw: kit.yawAt(s, side) + (rand() - 0.5) * 0.16, tilt: -0.1 - rand() * 0.08, scale: k, color: [c * (1 + dust * 0.35), c * (1 + dust * 0.1), c] });
   }
-  const near = kit.quality === 'high' || kit.quality === 'ultra' ? 45 : 26;
+  const near = kit.quality === 'high' || kit.quality === 'ultra' ? 45 : 14;
   scatter(kit, [
-    { far: near, castShadow: true, parts: [{ geometry: tyre(22, wall), material: rubber }] },
-    { far: near * 3, parts: [{ geometry: tyre(10, wall.filter((_, i) => i % 3 === 0)), material: rubber }] },
-    { far: 420, parts: [{ geometry: flat, material: disc }] },
+    { far: near, castShadow: true, parts: [{ geometry: tyre(near > 20 ? 22 : 18, wall), material: rubber }] },
+    { far: Math.max(near * 3, 60), parts: [{ geometry: tyre(10, wall.filter((_, i) => i % 3 === 0)), material: rubber }] },
+    { far: 300, parts: [{ geometry: flat, material: disc }] },
   ], items);
 }
 

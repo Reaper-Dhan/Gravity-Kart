@@ -19,7 +19,7 @@ function tag(g, layer, tint = 0, ao = () => 1) {
 }
 
 // A filled sack 0.36 x 0.14 x 0.22, resting on y = 0: slumped belly, pinched and tied ends, one leather strap.
-function sack(segments = 28) {
+function sack(segments = 18) {
   const shape = (u, v, out, grow = 0) => {
     const x = u * 2 - 1, a = v * Math.PI * 2;
     const pinch = Math.abs(x) > 0.78 ? 1 - (Math.abs(x) - 0.78) / 0.22 * 0.72 : 1;
@@ -76,6 +76,7 @@ export function createSandbag() {
 }
 
 const THROWN = 24;
+const REACH = 110, STEP = 4; // metres to which bags on the road are drawn, and how far the kart rolls between looks
 
 export function createBagField(track) {
   const { geometry, pickup, material } = init();
@@ -93,30 +94,41 @@ export function createBagField(track) {
   const ringMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide });
   const rings = new THREE.InstancedMesh(ringGeometry, ringMaterial, Math.max(1, count));
 
-  const matrix = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), zero = new THREE.Vector3(0, 0, 0);
+  const matrix = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
   const up = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), spin = new THREE.Quaternion(), e = new THREE.Euler(), frame = {};
   const spots = new Map(), random = rng(`bags${count}`);
-  for (const [i, bag] of track.bags.entries()) {
+  for (const bag of track.bags) {
     track.frame(bag.s, frame);
     up.set(frame.ux, frame.uy, frame.uz);
     q.setFromUnitVectors(Y, up).multiply(spin.setFromAxisAngle(Y, random() * 0.9 - 0.45));
     p.set(frame.x + frame.rx * bag.d, frame.y + frame.ry * bag.d + 0.005, frame.z + frame.rz * bag.d);
-    spots.set(bag.id, { i, position: p.clone(), quaternion: q.clone() });
+    spots.set(bag.id, { position: p.clone(), quaternion: q.clone() });
   }
+  let stale = true, lx = Infinity, lz = Infinity;
   const set = (id, visible) => {
     const s = spots.get(id);
-    if (!s) return;
-    matrix.compose(s.position, s.quaternion, visible ? one : zero);
-    resting.setMatrixAt(s.i, matrix);
-    rings.setMatrixAt(s.i, matrix);
-    resting.instanceMatrix.needsUpdate = rings.instanceMatrix.needsUpdate = true;
+    if (s) { s.there = visible; stale = true; }
   };
+  // only the bags near the kart are drawn
+  function gather(at) {
+    lx = at.x; lz = at.z; stale = false;
+    let n = 0;
+    for (const s of spots.values()) {
+      if (!s.there || Math.hypot(s.position.x - at.x, s.position.z - at.z) > REACH) continue;
+      matrix.compose(s.position, s.quaternion, one);
+      resting.setMatrixAt(n, matrix);
+      rings.setMatrixAt(n++, matrix);
+    }
+    resting.count = rings.count = n;
+    resting.visible = rings.visible = n > 0;
+    resting.instanceMatrix.needsUpdate = rings.instanceMatrix.needsUpdate = true;
+    if (n) for (const m of [resting, rings]) m.computeBoundingSphere();
+  }
   for (const bag of track.bags) set(bag.id, true);
-  resting.count = rings.count = count;
+  resting.count = rings.count = 0;
   resting.castShadow = resting.receiveShadow = flying.castShadow = true;
   flying.count = 0;
   flying.frustumCulled = false;
-  for (const m of [resting, rings]) m.computeBoundingSphere();
   group.add(resting, rings, flying);
 
   let time = 0, flight = null;
@@ -124,8 +136,9 @@ export function createBagField(track) {
   // list: every thrown bag as race/bags.js moves it, { x, y, z, s, yaw, age, rest }; y is 0.13 above where it lands
   function thrown(list) { flight = list; }
 
-  function update(dt) {
+  function update(dt, at) {
     time += dt;
+    if (stale || Math.hypot(at.x - lx, at.z - lz) > STEP) gather(at);
     ringMaterial.opacity = 0.34 + 0.2 * Math.sin(time * 4);
     const n = flight ? Math.min(flight.length, THROWN) : 0;
     for (let i = 0; i < n; i++) {

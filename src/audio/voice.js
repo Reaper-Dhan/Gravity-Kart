@@ -5,6 +5,7 @@ import { clamp, smooth } from '../core/math.js';
 const GROUP = { asphalt: 'roll_asphalt', wet: 'roll_asphalt', basalt: 'roll_asphalt', cobble: 'roll_cobble', wetcobble: 'roll_cobble', dirt: 'roll_dirt', gravel: 'roll_dirt', sand: 'roll_dirt', ash: 'roll_dirt', snow: 'roll_dirt', ice: 'roll_asphalt', wood: 'roll_wood', deck: 'roll_wood', metal: 'roll_metal' };
 const ROLLS = ['roll_asphalt', 'roll_cobble', 'roll_dirt', 'roll_wood', 'roll_metal'];
 const SOUND = 340;
+const FAINT = 0.015; // quieter than this under everything else, nobody hears it
 
 // only touch a parameter when it has really moved, so a steady kart schedules nothing
 export function ease(layer, key, param, value, time, tau = 0.05) {
@@ -21,13 +22,13 @@ export function createVoice(ctx, bank, out) {
   input.connect(air).connect(pan).connect(level).connect(out);
   const layers = new Map();
   const nodes = {};
-  let wasPush = 0, wasBrake = 0, brakeWait = 0, dist = -1, closing = 0, doppler = 1;
+  let loud = 1, wasPush = 0, wasBrake = 0, brakeWait = 0, dist = -1, closing = 0, doppler = 1;
   const amounts = { roll_asphalt: 0, roll_cobble: 0, roll_dirt: 0, roll_wood: 0, roll_metal: 0 };
 
   function layer(name, gain, rate, dt) {
     let l = layers.get(name);
     if (!l) {
-      if (gain < 0.01) return;
+      if (gain * loud < FAINT) return;
       const g = ctx.createGain();
       g.gain.value = 0;
       const src = bank.loop(name, g, ctx.currentTime, Math.random() * 3);
@@ -38,7 +39,7 @@ export function createVoice(ctx, bank, out) {
     }
     ease(l, 'gain', l.g.gain, gain, ctx.currentTime, 0.06);
     ease(l, 'rate', l.src.playbackRate, rate * doppler, ctx.currentTime, 0.08);
-    l.quiet = gain < 0.008 ? l.quiet + dt : 0;
+    l.quiet = gain * loud < FAINT * 0.7 ? l.quiet + dt : 0;
     if (l.quiet > 2) { l.src.stop(); l.src.disconnect(); l.g.disconnect(); l.filter?.disconnect(); layers.delete(name); }
     return l;
   }
@@ -53,7 +54,7 @@ export function createVoice(ctx, bank, out) {
       let gain = 1, side = 0;
       if (mine) gain = d > 9 ? Math.pow(9 / d, 0.8) : 1;
       else {
-        gain = d > 75 ? 0 : Math.min(1, 4.5 / Math.max(d, 1)) * smooth(75, 45, d);
+        gain = d > 45 ? 0 : Math.min(1, 4.5 / Math.max(d, 1)) * smooth(45, 25, d);
         side = d > 0.5 ? clamp((rx * ear.rx + ry * ear.ry + rz * ear.rz) / d, -1, 1) * 0.8 : 0;
         if (dist >= 0 && dt > 0) closing += (clamp((dist - d) / dt, -35, 35) - closing) * Math.min(1, dt * 8);
         doppler = SOUND / (SOUND - closing);
@@ -62,6 +63,7 @@ export function createVoice(ctx, bank, out) {
       }
       ease(nodes, 'level', level.gain, gain, now, 0.07);
       ease(nodes, 'pan', pan.pan, side, now, 0.07);
+      loud = gain;
       if (gain <= 0 && !layers.size) return;
 
       let contact = 0, slip = 0, load = 0, rough = 0, wet = 0;

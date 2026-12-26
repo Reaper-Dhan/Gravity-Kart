@@ -12,7 +12,7 @@ const STEP = 1 / 120;
 const MAX_STEPS = 12; // after a long stall the race skips ahead instead of locking up
 const HARD = 9; // m/s of impact that counts as the hardest knock
 const IDLE = { steer: 0, tuck: 0, brake: 0, slide: false, drop: false, reset: false, horn: false, look: false };
-const DETAIL = { low: [6, 28], medium: [10, 40], high: [22, 70], ultra: [35, 110] }; // metres to which full and middle models are drawn
+const DETAIL = { low: [3.5, 16], medium: [5, 24], high: [16, 60], ultra: [35, 110] }; // metres to which full and middle models are drawn
 
 /*
  options: world, track, audio, ui, input, settings,
@@ -208,7 +208,7 @@ export function createRace(options) {
       if (dt) { fx.kart(r.id, r.view, dt); audio.kart(r.id, r.view, dt, r === lead); }
     }
     field.thrown(thrown.list);
-    field.update(dt);
+    field.update(dt, lead.view);
 
     const intro = introOf(now);
     camera.update(dt, lead.view, { lookBack: buttons.look, others: lead.others, intro, finished: !!me?.state.finished });

@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 
 const CELL = 48, STEP = 6;
+const TURN = 0.17, MARGIN = 0.26; // radians: how far the camera turns before a refill, and how much more than the picture is kept
+const ahead = new THREE.Vector3();
 
 // A shadow never needs the detail that is drawn, so a level casts with stand-in parts (`shadow`, else the
 // next level's) through meshes that are empty except during the shadow pass.
@@ -56,21 +58,37 @@ export function scatter(kit, levels, items) {
   });
   kit.ctx.add(root, { cull: null });
 
-  let lx = Infinity, lz = Infinity;
-  function fill(focus) {
-    lx = focus.x; lz = focus.z;
+  // Copies whose shadows may fall into the picture stay even when they stand behind the camera.
+  const around = levels[0].castShadow ? Math.min(levels[0].far, 45) : 0, R = CELL * 0.75;
+  const view = kit.ctx.view;
+  let lx = Infinity, lz = Infinity, cx = Infinity, cz = Infinity, heading = 0, limit = 0;
+  function fill(focus, camera) {
+    lx = focus.x; lz = focus.z; limit = view.far;
+    const reach = Math.min(pools.at(-1).far, limit), fade = pools.at(-1).far > limit ? reach * 0.85 : Infinity;
+    let wide = 0, fx = 0, fz = 0;
+    if (camera) {
+      camera.getWorldDirection(ahead);
+      cx = camera.position.x; cz = camera.position.z; heading = Math.atan2(ahead.x, ahead.z);
+      const half = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) + MARGIN;
+      if (Math.abs(ahead.y) < 0.6 && half < 1.45) { wide = Math.tan(half); fx = Math.sin(heading); fz = Math.cos(heading); }
+    }
     for (const pool of pools) pool.count = 0;
-    const reach = pools.at(-1).far;
     for (const cell of cells.values()) {
-      if (Math.hypot(cell.x - focus.x, cell.z - focus.z) - CELL * 0.75 > reach) continue;
+      const away = Math.hypot(cell.x - focus.x, cell.z - focus.z) - R;
+      if (away > reach) continue;
+      if (wide && away > around) {
+        const dx = cell.x - cx, dz = cell.z - cz, deep = dx * fx + dz * fz;
+        if (deep < -R || Math.abs(dx * fz - dz * fx) > (deep + R) * wide + R) continue;
+      }
       for (const i of cell.list) {
         const d = Math.hypot(data[i * 16 + 12] - focus.x, data[i * 16 + 14] - focus.z);
+        if (d > reach) continue;
         const pool = pools.find((l) => d < l.far);
         if (!pool) continue;
-        const n = pool.count++;
+        const n = pool.count++, grown = d > fade ? (reach - d) / (reach - fade) : 1; // comes up from nothing at the limit
         for (const mesh of pool.meshes) {
           const to = mesh.instanceMatrix.array, c = mesh.instanceColor.array;
-          for (let k = 0; k < 16; k++) to[n * 16 + k] = data[i * 16 + k];
+          for (let k = 0; k < 16; k++) to[n * 16 + k] = data[i * 16 + k] * (k < 12 ? grown : 1);
           for (let k = 0; k < 3; k++) c[n * 3 + k] = colors[i * 3 + k];
         }
       }
@@ -86,5 +104,11 @@ export function scatter(kit, levels, items) {
   }
   const start = kit.track.frame(kit.track.startS);
   fill(start);
-  kit.ctx.onUpdate((dt, t, focus) => { if (focus && Math.hypot(focus.x - lx, focus.z - lz) > STEP) fill(focus); });
+  kit.ctx.onUpdate((dt, t, focus, camera) => {
+    if (!focus) return;
+    camera.getWorldDirection(ahead);
+    const turned = Math.atan2(ahead.x, ahead.z) - heading;
+    if (Math.hypot(focus.x - lx, focus.z - lz) > STEP || Math.hypot(camera.position.x - cx, camera.position.z - cz) > STEP
+      || Math.abs(Math.atan2(Math.sin(turned), Math.cos(turned))) > TURN || limit !== view.far) fill(focus, camera);
+  });
 }

@@ -19,7 +19,7 @@ const KEYS = {
 const defaults = () => ({
   name: `Driver ${10 + Math.floor(Math.random() * 90)}`, kart: null, paint: null, number: 1 + Math.floor(Math.random() * 99),
   track: 'alpine', bots: 5, skill: 0.6, bests: {}, // bests: { trackId: ms }
-  quality: 'auto', master: 0.8, effects: 0.9, music: 0.6, camera: 'chase', fov: 70, units: 'kmh', motionBlur: true, cbMarkers: false, touchSteer: 'zones',
+  quality: 'auto', master: 0.8, effects: 0.9, music: 0.6, camera: 'helmet', fov: 70, units: 'kmh', motionBlur: true, cbMarkers: false, touchSteer: 'zones',
   reducedMotion: globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
   keys: structuredClone(KEYS),
 });
@@ -27,6 +27,8 @@ const defaults = () => ({
 const stored = read('settings', {});
 export const settings = { ...defaults(), ...stored, keys: { ...structuredClone(KEYS), ...stored.keys } };
 export const saveSettings = () => write('settings', settings);
+if (stored.name && !stored.firstPerson) settings.camera = 'helmet'; // the game was seen from behind the kart before
+settings.firstPerson = true;
 settings.save = saveSettings; // functions are dropped by JSON
 saveSettings(); // keeps the random name and number for next time
 

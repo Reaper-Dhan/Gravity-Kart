@@ -14,7 +14,7 @@ export function createProps(scene) {
     box.setFromObject(object);
     if (box.isEmpty()) return object;
     box.getBoundingSphere(sphere);
-    items.push({ object, x: sphere.center.x, y: sphere.center.y, z: sphere.center.z, near: 0, far: cull + sphere.radius });
+    items.push({ object, x: sphere.center.x, y: sphere.center.y, z: sphere.center.z, near: 0, far: cull, radius: sphere.radius });
     return object;
   }
 
@@ -41,7 +41,7 @@ export function createProps(scene) {
       mesh.receiveShadow = true;
       mesh.computeBoundingSphere();
       const c = mesh.boundingSphere.center;
-      items.push({ object: mesh, x: c.x, y: c.y, z: c.z, near, far });
+      items.push({ object: mesh, x: c.x, y: c.y, z: c.z, near, far, radius: 0 });
       owned.push(mesh);
       group.add(mesh);
     }
@@ -52,10 +52,10 @@ export function createProps(scene) {
   return {
     add,
     instanced,
-    update(focus) {
+    update(focus, limit = Infinity) {
       for (const it of items) {
         const d = Math.hypot(it.x - focus.x, it.y - focus.y, it.z - focus.z);
-        it.object.visible = d >= it.near && d < it.far;
+        it.object.visible = d >= it.near && d < Math.min(it.far, limit) + it.radius;
       }
     },
     dispose() {

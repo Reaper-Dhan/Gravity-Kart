@@ -186,8 +186,8 @@ export function createEdges({ scene, track, mood, materials, sunVisibility }) {
 
   return {
     group,
-    update(focus) {
-      for (const m of pieces) m.visible = Math.hypot(m.position.x - focus.x, m.position.z - focus.z) < 420;
+    update(focus, limit) {
+      for (const m of pieces) m.visible = Math.hypot(m.position.x - focus.x, m.position.z - focus.z) < Math.min(420, limit);
     },
     dispose() { for (const x of owned) x.dispose(); scene.remove(group); },
   };

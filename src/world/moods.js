@@ -3,6 +3,7 @@
 // Colours are linear RGB. Layers name texture sets in public/assets/tex/.
 export const MOODS = {
   alpine: {
+    lamps: 2,
     exposure: 1.0, toneMap: 'agx',
     sun: { azimuth: -68, elevation: 21, color: [1.0, 0.76, 0.5], intensity: 6.2 },
     env: 1.3, skyLevel: 0.42,
@@ -23,6 +24,7 @@ export const MOODS = {
     weather: null,
   },
   skydeck: {
+    lamps: 0,
     exposure: 0.95, toneMap: 'agx',
     sun: { azimuth: -62, elevation: 30, color: [1.0, 0.85, 0.64], intensity: 5.6 },
     env: 1.15, skyLevel: 0.5,
@@ -43,6 +45,7 @@ export const MOODS = {
     weather: null,
   },
   mesa: {
+    lamps: 0,
     exposure: 0.95, toneMap: 'agx',
     sun: { azimuth: 118, elevation: 15, color: [1.0, 0.66, 0.36], intensity: 5.6 },
     env: 0.85, skyLevel: 0.5,

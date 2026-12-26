@@ -378,6 +378,9 @@ export function createRoad(ctx) {
 
   return {
     group,
+    update(focus, limit) {
+      for (const m of group.children) m.visible = Math.hypot(m.position.x - focus.x, m.position.z - focus.z) < limit;
+    },
     surfaceTint(surface) {
       const look = LOOKS[surface] ?? LOOKS.gravel;
       const avg = ctx.materials.texture(look.tex, 'color').userData.avg;

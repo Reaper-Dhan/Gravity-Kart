@@ -119,7 +119,7 @@ export function createKartModel({ kart = KARTS[0].id, paint = PAINTS[0].id, numb
   bones[0].add(rig.root);
   const driver = skinned(assets.driver.parts.driver0, driverMaterial, rig.skeleton);
 
-  const casters = [caster(data.lods[1].shadow, skeleton), caster(assets.driver.parts.driver1, rig.skeleton)];
+  const casters = [caster(data.lods[1].shadow, skeleton), caster(assets.driver.parts.driver1, rig.skeleton)] // these follow the detail, one step coarser;
 
   const plateMap = plateTexture(look, number, name);
   const plateMaterial = new THREE.MeshStandardMaterial({ map: plateMap, roughness: 0.32, metalness: 0 });
@@ -205,10 +205,13 @@ export function createKartModel({ kart = KARTS[0].id, paint = PAINTS[0].id, numb
     next = clamp(next | 0, 0, 2);
     if (next === level) return;
     level = next;
-    detail.geometry = data.lods[level].detail;
-    painted.geometry = data.lods[level].paint;
+    detail.geometry = level ? data.lods[level].whole : data.lods[0].detail;
+    painted.visible = level < 1;
     driver.geometry = assets.driver.parts[`driver${level}`];
-    for (const c of casters) c.visible = level < 2; // far away the shadow is a few pixels
+    casters[0].geometry = data.lods[Math.min(2, level + 1)].shadow;
+    casters[1].geometry = assets.driver.parts[`driver${Math.min(2, level + 1)}`];
+    casters[0].visible = level < 2; // far away the shadow is a few pixels
+    casters[1].visible = level < 1;
     plate.visible = level < 1;
     if (lamps) lamps.group.visible = lit && level < 2;
     if (level === 2) bags.count = 0;
