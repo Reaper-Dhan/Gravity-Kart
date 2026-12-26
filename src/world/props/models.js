@@ -29,6 +29,6 @@ export async function place(kit, name, items, { near = 45, far = 350, tint } = {
   }
   scatter(kit, [
     { far: near, castShadow: true, parts: model.lod0 },
-    { far, castShadow: false, parts: model.lod1 },
+    { far, castShadow: false, parts: model.lod1, flat: near * 1.6 },
   ], items);
 }

@@ -1,7 +1,6 @@
 // Reads and prepares a sky off the main thread: decoding and converting millions of floats would stall the page.
-import * as THREE from 'three';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
-import { sunDirection } from './atmosphere.js';
+import { parseHdr, toHalf } from './hdr.js';
+import { sunDirection } from './sun.js';
 
 function fallback(mood) {
   const W = 256, H = 128, data = new Float32Array(W * H * 4), S = mood.fallbackSky, sun = sunDirection(mood);
@@ -60,7 +59,7 @@ function halve({ data, width, height }) {
 
 function halfFloats(data, gain, limit) {
   const out = new Uint16Array(data.length);
-  for (let i = 0; i < data.length; i++) out[i] = THREE.DataUtils.toHalfFloat(Math.min(data[i] * gain, limit));
+  for (let i = 0; i < data.length; i++) out[i] = toHalf(Math.min(data[i] * gain, limit));
   return out;
 }
 
@@ -71,7 +70,7 @@ self.onmessage = async ({ data: { url, sunsUrl, trackId, mood, small } }) => {
       fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))),
       fetch(sunsUrl).then((r) => r.json()),
     ]);
-    image = new HDRLoader().setDataType(THREE.FloatType).parse(buffer);
+    image = parseHdr(buffer);
     from = suns[trackId].dir;
     if (small) image = halve(image);
   } catch {

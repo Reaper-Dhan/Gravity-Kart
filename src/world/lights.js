@@ -8,6 +8,7 @@ export function createLights(scene, count, sources = []) {
     return { light: l, source: null, fade: 0 };
   });
   for (const s of sources) s.taken = false;
+  const best = []; // the nearest lamps, nearest first; the same list every frame
 
   return {
     sources,
@@ -22,11 +23,17 @@ export function createLights(scene, count, sources = []) {
       if (!pool.length) return;
       const e = camera.matrixWorld.elements, fx = -e[8], fz = -e[10];
       const x = focus.x + fx * 12, z = focus.z + fz * 12;
-      for (const s of sources) s.score = Math.hypot(s.position.x - x, s.position.y - focus.y, s.position.z - z) - s.distance;
-      const best = [...sources].sort((a, b) => a.score - b.score).slice(0, pool.length);
-      const wanted = new Set(best);
+      best.length = 0;
+      for (const s of sources) {
+        const a = s.position.x - x, b = s.position.y - focus.y, c = s.position.z - z;
+        s.score = Math.sqrt(a * a + b * b + c * c) - s.distance;
+        if (best.length === pool.length) { if (s.score >= best[best.length - 1].score) continue; best.pop(); }
+        let i = best.length;
+        while (i > 0 && best[i - 1].score > s.score) { best[i] = best[i - 1]; i--; }
+        best[i] = s;
+      }
       for (const slot of pool) {
-        if (slot.source && wanted.has(slot.source)) slot.fade = Math.min(1, slot.fade + dt * 4);
+        if (slot.source && best.includes(slot.source)) slot.fade = Math.min(1, slot.fade + dt * 4);
         else if ((slot.fade = Math.max(0, slot.fade - dt * 4)) === 0 && slot.source) { slot.source.taken = false; slot.source = null; }
       }
       for (const s of best) {

@@ -3,6 +3,7 @@ import { assetUrl } from '../../core/files.js';
 import * as THREE from 'three';
 import { still } from '../../core/casters.js';
 import { packStill } from '../../core/pack.js';
+import { along, courses, createTrim, trimRow } from './trim.js';
 
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const WHITE = [1, 1, 1];
@@ -133,21 +134,51 @@ export function createKit(ctx) {
     if (!b) buckets.set(key, (b = { material, cull, shadow, pos: [], nrm: [], uv: [], col: [], idx: [] }));
     return b;
   }
-  // plain metals differ only in colour, so they share one draw by carrying it in their vertices
-  function merged(material, color) {
-    if (!material.isMeshStandardMaterial || material.map || material.vertexColors === false || material.emissive.getHex() || material.metalness < 0.5 || material.polygonOffset || material.side) return [material, color];
+  // paint and plain metals differ only in colour: they share the trim sheet and carry the colour in their vertices.
+  // Returns [material, colour, kind of trim].
+  let trim = null;
+  function merged(material, color, opts) {
+    const paint = material === cache.get('paint');
+    if (!paint && (!material.isMeshStandardMaterial || material.map || material.vertexColors === false || material.emissive.getHex() || material.metalness < 0.5 || material.roughness < 0.1 || material.polygonOffset || material.side)) return [material, color, null];
     const c = material.color;
-    return [plain('metal', { metalness: 0.75, roughness: 0.42 }), material === cache.get('metal') ? color : [color[0] * c.r, color[1] * c.g, color[2] * c.b]];
+    trim ??= createTrim((o) => (owned.push(o), o));
+    return [trim, [color[0] * c.r, color[1] * c.g, color[2] * c.b], paint ? opts?.trim ?? 'paint' : 'metal'];
   }
+  // where a piece starts along its row, so that neighbours do not look stamped
+  const shift = (p) => { const x = p.x * 0.37 + p.y * 0.53 + p.z * 0.61; return x - Math.floor(x); };
   function vert(b, p, n, u, v, c) {
     b.pos.push(p.x, p.y, p.z); b.nrm.push(n.x, n.y, n.z); b.uv.push(u, v); b.col.push(c[0], c[1], c[2]);
     return b.pos.length / 3 - 1;
   }
   const e1 = V(), e2 = V(), n0 = V();
+  // a flat piece on the trim sheet: its long side runs along the row, wide ones are laid in several courses
+  function trimQuad(material, kind, a, b, c, d, color, opts) {
+    const k = bucket(material, a, opts), top = d ?? c;
+    const n = V().copy(e1.subVectors(b, a)).cross(e2.subVectors(top, a)).normalize();
+    const w = a.distanceTo(b), h = a.distanceTo(top), wide = w >= h, low = Math.min(w, h), high = Math.max(w, h);
+    const [v0, v1] = trimRow(kind, low, high), u0 = shift(a), u1 = u0 + along(high);
+    if (!d) {
+      const i = vert(k, a, n, u0, v0, color);
+      vert(k, b, n, wide ? u1 : u0, wide ? v0 : v1, color);
+      vert(k, c, n, wide ? (u0 + u1) / 2 : u1, wide ? v1 : (v0 + v1) / 2, color);
+      k.idx.push(i, i + 1, i + 2);
+      return;
+    }
+    const parts = courses(kind, low), P = V();
+    for (let j = 0; j < parts; j++) {
+      const s = j / parts, t = (j + 1) / parts, du = j * 0.37;
+      const put = (p, q, f, u, v) => vert(k, P.lerpVectors(p, q, f), n, u + du, v, color);
+      const i = wide ? put(a, d, s, u0, v0) : put(a, b, s, u0, v0);
+      if (wide) { put(b, c, s, u1, v0); put(b, c, t, u1, v1); put(a, d, t, u0, v1); } else { put(a, b, t, u0, v1); put(d, c, t, u1, v1); put(d, c, s, u1, v0); }
+      k.idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
+    }
+  }
   const build = {
     // corners anticlockwise as seen from the front: a b c d; UVs in metres from the corner a
     quad(material, a, b, c, d, color = WHITE, opts) {
-      [material, color] = merged(material, color);
+      let kind;
+      [material, color, kind] = merged(material, color, opts);
+      if (kind) { trimQuad(material, kind, a, b, c, d, color, opts); return; }
       const k = bucket(material, a, opts);
       n0.copy(e1.subVectors(b, a)).cross(e2.subVectors(d ?? c, a)).normalize();
       const u = opts?.u ?? 0, v = opts?.v ?? 0;
@@ -170,7 +201,8 @@ export function createKit(ctx) {
     },
     // round (or square, sides = 4) bar between two points
     tube(material, p0, p1, r0, r1 = r0, sides = 6, color = WHITE, opts) {
-      [material, color] = merged(material, color);
+      let kind;
+      [material, color, kind] = merged(material, color, opts);
       const k = bucket(material, p0, opts);
       const axis = V().subVectors(p1, p0), len = axis.length();
       axis.normalize();
@@ -178,11 +210,13 @@ export function createKit(ctx) {
       if (x.lengthSq() < 1e-4) x.set(1, 0, 0);
       x.normalize();
       const z = V().crossVectors(x, axis), base = k.pos.length / 3, round = (r0 + r1) * Math.PI;
+      const row = kind && trimRow(kind, Math.min(round / 2, 0.4), len, true), from = shift(p0);
       for (let i = 0; i <= sides; i++) {
         const a = ((i + 0.5) / sides) * Math.PI * 2;
         const n = V().addScaledVector(x, Math.cos(a)).addScaledVector(z, Math.sin(a));
-        vert(k, V().copy(p0).addScaledVector(n, r0), n, (i / sides) * round, 0, color);
-        vert(k, V().copy(p1).addScaledVector(n, r1), n, (i / sides) * round, len, color);
+        const u = (i / sides) * round, v = row && row[0] + (row[1] - row[0]) * (i / sides);
+        vert(k, V().copy(p0).addScaledVector(n, r0), n, row ? from : u, row ? v : 0, color);
+        vert(k, V().copy(p1).addScaledVector(n, r1), n, row ? from + along(len) : u, row ? v : len, color);
       }
       for (let i = 0; i < sides; i++) {
         const a = base + i * 2;

@@ -11,7 +11,7 @@ export function createStill(scene, direction) {
   light.castShadow = true;
   shadow.autoUpdate = false;
   shadow.camera.layers.set(STILL);
-  shadow.bias = -0.0003;
+  shadow.bias = -0.00008; // of the 520 m the map is deep: 4 cm. More, and sunlight creeps in under walls
   shadow.normalBias = 0.05;
   shadow.camera.near = 1;
   shadow.camera.far = BACK * 2;

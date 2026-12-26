@@ -8,7 +8,21 @@ const UP = new THREE.Vector3(0, 1, 0);
 // Cards of leaves seen from both sides must keep their painted normal on the back face.
 export function leafMaterial(kit, map, extra) {
   const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.38, side: THREE.DoubleSide, vertexColors: true, roughness: 0.86, ...extra });
+  m.defines = { STANDARD: '', GK_LEAF: '1.0' }; // light comes through, see atmosphere.js
   m.onBeforeCompile = (sh) => {
+    // wind: the whole plant leans with the gusts, and every spray of leaves trembles on its own
+    sh.uniforms.gkTime = kit.time;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float gkTime;').replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+{
+  vec2 root = instanceMatrix[3].xz;
+  float gust = sin(gkTime * 0.9 + root.x * 0.05 + root.y * 0.04) * 0.6 + sin(gkTime * 2.1 + root.x * 0.31) * 0.25 + 0.35;
+  float up = max(position.y, 0.0);
+  transformed.xz += vec2(0.8, 0.6) * gust * up * up * 0.0011;
+  float limb = min(length(position.xz), 3.0) / 3.0;
+  transformed += vec3(0.6, 1.0, 0.5) * sin(gkTime * 3.7 + dot(position, vec3(2.1, 1.3, 1.7)) + root.x) * 0.035 * limb;
+}
+#endif`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
       normal = normalize(vNormal);
       // a normal pointing away from the eye makes the surface mirror the sky: whole trees turn white
@@ -137,9 +151,9 @@ export async function firs(kit, items, { far = 900 } = {}) {
 export async function broadleaves(kit, items, { far = 700 } = {}) {
   const [close, middle] = { low: [18, 60], medium: [16, 55], high: [40, 130], ultra: [55, 170] }[kit.quality];
   const [card, whole] = await Promise.all([kit.texture('leaf_spray.webp'), kit.texture('leaf_tree.webp')]);
-  // a little light comes through the leaves, or every tree against the sun would be a black shape
-  const leaves = leafMaterial(kit, card, { emissive: 0x9fb060, emissiveMap: card, emissiveIntensity: 0.16 });
-  const impostor = leafMaterial(kit, whole, { alphaTest: 0.3, emissive: 0x9fb060, emissiveMap: whole, emissiveIntensity: 0.16 });
+  // a little sky light comes through as well as the sun's, or every tree in the shade would be a black shape
+  const leaves = leafMaterial(kit, card, { emissive: 0x9fb060, emissiveMap: card, emissiveIntensity: 0.07 });
+  const impostor = leafMaterial(kit, whole, { alphaTest: 0.3, emissive: 0x9fb060, emissiveMap: whole, emissiveIntensity: 0.07 });
   const bark = kit.mat('bark');
   const lobes = [[0, 7.6, 0, 1.9], [1.5, 6.3, 0.5, 1.9], [-1.4, 6.5, 0.7, 1.8], [0.3, 6.1, -1.6, 1.9], [-0.4, 5.0, 1.5, 1.6], [1.1, 4.7, -0.9, 1.5], [-1.5, 4.8, -0.8, 1.5]];
   const crown = (count, size) => {
@@ -188,7 +202,7 @@ export async function broadleaves(kit, items, { far = 700 } = {}) {
 // Waist-high undergrowth of the same leaves
 export async function bushes(kit, items, { far = 120 } = {}) {
   const map = await kit.texture('leaf_spray.webp');
-  const leaves = leafMaterial(kit, map, { emissive: 0x9fb060, emissiveMap: map, emissiveIntensity: 0.14 });
+  const leaves = leafMaterial(kit, map, { emissive: 0x9fb060, emissiveMap: map, emissiveIntensity: 0.06 });
   const clump = (count, cards) => {
     const rnd = seeded(31);
     return mergeGeometries(Array.from({ length: count }, () => crossCards(1.7, 1.5, cards, 0.75 + rnd() * 0.3).rotateX((rnd() - 0.5) * 0.7).rotateY(rnd() * 3).translate((rnd() - 0.5) * 1.6, rnd() * 0.5 - 0.35, (rnd() - 0.5) * 1.6)));
@@ -236,14 +250,14 @@ export function deadTrees(kit, items, { far = 300, tint = 0x8a8078 } = {}) {
   const wood = kit.mat('bark', { tint });
   scatter(kit, [
     { far: 45, castShadow: true, parts: [{ geometry: deadGeometry(3, 4, 7), material: wood }] },
-    { far, parts: [{ geometry: deadGeometry(3, 2, 5), material: wood }] },
+    { far, flat: 90, parts: [{ geometry: deadGeometry(3, 2, 5), material: wood }] },
   ], items);
 }
 
 export async function junipers(kit, items) {
   const map = await kit.texture('scrub.webp');
   // lit from within a little: with the sun behind them they would otherwise read as flat black cut-outs
-  const leaves = leafMaterial(kit, map, { color: 0xb4c4a4, emissive: 0x8a8f66, emissiveMap: map, emissiveIntensity: 0.3 });
+  const leaves = leafMaterial(kit, map, { color: 0xb4c4a4, emissive: 0x8a8f66, emissiveMap: map, emissiveIntensity: 0.14 });
   const clumps = (n, cards) => {
     const rnd = seeded(12), parts = [];
     for (let i = 0; i < n; i++) {
@@ -256,7 +270,7 @@ export async function junipers(kit, items) {
   const stem = trunk(1.9, 0.2, 6), bark = kit.mat('bark');
   scatter(kit, [
     { far: 55, castShadow: true, parts: [{ geometry: clumps(11, 3), material: leaves }, { geometry: stem, material: bark }] },
-    { far: 260, parts: [{ geometry: clumps(5, 2), material: leaves }] },
+    { far: 260, flat: 80, parts: [{ geometry: clumps(5, 2), material: leaves }] },
   ], items);
 }
 
@@ -288,7 +302,7 @@ export function saguaros(kit, items) {
   ]);
   scatter(kit, [
     { far: 50, castShadow: true, parts: [{ geometry: plant(20, 14), material: skin }] },
-    { far: 350, parts: [{ geometry: plant(6, 6), material: skin }] },
+    { far: 350, flat: 90, parts: [{ geometry: plant(6, 6), material: skin }] },
   ], items);
 }
 

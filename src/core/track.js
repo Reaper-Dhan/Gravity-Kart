@@ -147,8 +147,8 @@ export function compileTrack(def) {
     out.x = lerp(P[a], P[b], t); out.y = lerp(P[a + 1], P[b + 1], t); out.z = lerp(P[a + 2], P[b + 2], t);
     out.tx = lerp(T[a], T[b], t); out.ty = lerp(T[a + 1], T[b + 1], t); out.tz = lerp(T[a + 2], T[b + 2], t);
     out.ux = lerp(U[a], U[b], t); out.uy = lerp(U[a + 1], U[b + 1], t); out.uz = lerp(U[a + 2], U[b + 2], t);
-    let l = 1 / Math.hypot(out.tx, out.ty, out.tz); out.tx *= l; out.ty *= l; out.tz *= l;
-    l = 1 / Math.hypot(out.ux, out.uy, out.uz); out.ux *= l; out.uy *= l; out.uz *= l;
+    let l = 1 / Math.sqrt(out.tx * out.tx + out.ty * out.ty + out.tz * out.tz); out.tx *= l; out.ty *= l; out.tz *= l;
+    l = 1 / Math.sqrt(out.ux * out.ux + out.uy * out.uy + out.uz * out.uz); out.ux *= l; out.uy *= l; out.uz *= l;
     out.rx = out.ty * out.uz - out.tz * out.uy; out.ry = out.tz * out.ux - out.tx * out.uz; out.rz = out.tx * out.uy - out.ty * out.ux;
     out.half = lerp(width[i], width[i + 1], t) / 2;
     out.curve = lerp(curve[i], curve[i + 1], t); // 1/m, + turns right

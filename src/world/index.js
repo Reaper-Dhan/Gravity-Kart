@@ -67,7 +67,7 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
   sun.shadow.camera.near = 0.5;
   sun.shadow.camera.layers.set(MOVING);
   scene.add(sun);
-  const still = mood.sun.moon ? null : createStill(scene, sun.position); // moonlight is too weak for scenery shadows
+  const still = createStill(scene, sun.position);
   let fill = null;
   if (mood.sun.moon) scene.add((fill = new THREE.HemisphereLight(0x5a6c96, 0x2a2018, 0.7)));
 
@@ -115,7 +115,8 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
   let falling = weather();
   const props = createProps(scene, occlusion);
   for (const part of [road, edges, grass]) for (const mesh of part.group?.children ?? []) occlusion.mesh(mesh);
-  const updates = [];
+  const place = { s: 0, above: 0 }; // where the player is, and how high the camera stands over that
+  const updates = [], ready = []; // ready: work that needs the textures
 
   const scaler = createScaler();
   const timer = createGpuTimer(renderer);
@@ -129,7 +130,7 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
     sun.shadow.camera.far = q.shadowFar;
     sun.shadow.map?.dispose();
     sun.shadow.map = null;
-    still?.resize(q);
+    still.resize(q);
     post?.dispose();
     post = q.post ? createPost({ renderer, scene, camera, mood, quality: q, noise, time }) : null;
     renderer.toneMapping = toneOf(q);
@@ -144,6 +145,7 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     post?.setSize(Math.round(w * ratio * scaler.scale), Math.round(h * ratio * scaler.scale));
+    water.mirror?.setSize(w * ratio * scaler.scale, h * ratio * scaler.scale);
   }
 
   let haze = scene.fog.density;
@@ -171,7 +173,7 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
       kit = await dress({
         track, scene, renderer, materials, sun, view, occlusion, rng: rng(`${track.id}-dress`), quality: { ...q, name: tier },
         add: props.add, instanced: props.instanced, light,
-        onUpdate: (fn) => updates.push(fn), onBake: (fn) => still?.onBake(fn),
+        onUpdate: (fn) => updates.push(fn), onBake: (fn) => still.onBake(fn), onReady: (fn) => ready.push(fn),
         progress: (p) => { progress('dress', p); precompile(); },
         water: { y: water.y },
         landHeight: terrain.height,
@@ -181,7 +183,7 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
     }
   }
   progress('dress', 1);
-  still?.refresh();
+  still.refresh();
   await materials.ready();
   // upload a few at a time so the page keeps painting
   const textures = materials.list().filter((t) => t.image);
@@ -190,6 +192,7 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
     progress('textures', (i + 4) / textures.length);
     await breathe();
   }
+  for (const fn of ready) fn(renderer);
   progress('textures', 1);
   await firstGrass;
 
@@ -206,9 +209,11 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
     grass.update(t, focus);
     falling.update(dt, focus);
     lights.update(dt, camera, focus);
+    water.update(focus);
+    place.s = focus.s; place.above = camera.position.y - focus.y;
     occlusion.update(camera, camera.getWorldDirection(ahead), view.far * 1.3);
     for (const fn of updates) fn(dt, t, focus, camera);
-    still?.update(focus, camera);
+    still.update(focus, camera);
   }
 
   function setQuality(next) {
@@ -248,6 +253,7 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
     camera.updateMatrixWorld();
     renderer.info.reset();
     timer.begin();
+    water.mirror?.render(renderer, scene, camera, place);
     if (post) post.render({ blur: blur * clamp((speed - 11) / 26, 0, 1) * 0.04, focusDistance });
     else renderer.render(scene, camera);
     timer.end();
@@ -284,7 +290,7 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
       noise.dispose();
       shade.dispose();
       sun.dispose();
-      still?.dispose();
+      still.dispose();
       fill?.dispose();
       // whatever the dress modules added
       scene.traverse((o) => {

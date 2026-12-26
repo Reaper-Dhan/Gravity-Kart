@@ -1,16 +1,14 @@
 // Aerial perspective for every material in the scene: three's fog chunks are replaced by a height fog
 // that brightens towards the sun. scene.fog.density carries the altitude the haze pools under.
 import * as THREE from 'three';
+import { sunDirection as towardsSun } from './sun.js';
 
 const original = {};
 const NAMES = ['fog_pars_vertex', 'fog_vertex', 'fog_pars_fragment', 'fog_fragment', 'lights_fragment_begin'];
 const f = (v) => (Number.isInteger(v) ? `${v}.0` : `${v}`);
 export const vec3 = (a) => `vec3(${a.map(f).join(',')})`;
 
-export function sunDirection(mood, out = new THREE.Vector3()) {
-  const a = (mood.sun.azimuth * Math.PI) / 180, e = (mood.sun.elevation * Math.PI) / 180;
-  return out.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
-}
+export const sunDirection = (mood, out = new THREE.Vector3()) => out.copy(towardsSun(mood));
 
 // GLSL: vec3 gkHaze(vec3 colour, vec3 ray from camera, float floor altitude)
 export function hazeGLSL(mood) {
@@ -44,12 +42,23 @@ export function installAtmosphere(mood) {
 #ifdef GK_SHADE
 directLight.color *= gkShade;
 #endif
+#ifndef GK_LEAF
+directLight.visible = directLight.visible && dot( geometryNormal, directLight.direction ) > 0.0; // turned away: no shadow to look up
+#endif
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-if ( receiveShadow ) {
+if ( receiveShadow && directLight.visible ) {
   DirectionalLightShadow still = directionalLightShadows[ 0 ];
   vec2 rim = abs( vDirectionalShadowCoord[ 0 ].xy - 0.5 );
   float edge = smoothstep( 0.5, 0.44, max( rim.x, rim.y ) );
   if ( edge > 0.0 ) directLight.color *= mix( 1.0, getShadow( directionalShadowMap[ 0 ], still.shadowMapSize, still.shadowIntensity, still.shadowBias, still.shadowRadius, vDirectionalShadowCoord[ 0 ] ), edge );
+}
+#endif
+#ifdef GK_LEAF
+{
+  // subsurface scattering: sun on the far side of a leaf comes through it, yellower, and mostly straight on
+  float behind = clamp( 0.35 - 0.65 * dot( geometryNormal, directLight.direction ), 0.0, 1.0 );
+  float straight = pow( clamp( - dot( geometryViewDir, directLight.direction ), 0.0, 1.0 ), 5.0 );
+  reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3( 1.15, 1.2, 0.42 ) * RECIPROCAL_PI * GK_LEAF * ( 0.55 * behind + 1.5 * straight );
 }
 #endif`,
   ).replace('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )', '#if 0');

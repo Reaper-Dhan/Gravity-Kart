@@ -203,9 +203,9 @@ export function createArchitecture(kit, { night = false } = {}) {
     for (let i = 0; i < n; i++) {
       const a = x - w / 2 + i * step, b = a + step, c = i % 2 ? color : [0.72, 0.68, 0.6];
       const q = [p(a, y - 0.45, 0.55), p(b, y - 0.45, 0.55), p(b, y + 0.1, 0.02), p(a, y + 0.1, 0.02)];
-      kit.build.quad(paint, q[0], q[1], q[2], q[3], c, DETAIL);
-      kit.build.quad(paint, q[1], q[0], q[3], q[2], shade(c, 0.6), DETAIL);
-      kit.build.quad(paint, p(a, y - 0.66, 0.55), p(b, y - 0.66, 0.55), q[1], q[0], c, DETAIL);
+      kit.build.quad(paint, q[0], q[1], q[2], q[3], c, { ...DETAIL, trim: 'cloth' });
+      kit.build.quad(paint, q[1], q[0], q[3], q[2], shade(c, 0.6), { ...DETAIL, trim: 'cloth' });
+      kit.build.quad(paint, p(a, y - 0.66, 0.55), p(b, y - 0.66, 0.55), q[1], q[0], c, { ...DETAIL, trim: 'cloth' });
     }
   }
 

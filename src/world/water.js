@@ -1,27 +1,61 @@
 // The harbour and the lava fields.
 import * as THREE from 'three';
+import { createMirror } from './mirror.js';
 
-// still, dark water: reflections come from the sky and from the post chain's screen-space pass
-function sea(y, centre, time) {
+// Dark harbour water: a mesh that waves really lift, and a mirror picture of the quay bent by the same waves.
+const WAVES = [[0.8, 0.6, 7.3, 0.035], [-0.3, 0.95, 3.1, 0.03], [0.95, -0.31, 1.7, 0.025], [-0.7, -0.71, 0.9, 0.02]]; // direction, length in m, steepness
+const f = (v) => v.toFixed(5);
+const PHASE = ([x, z, len]) => { const k = (Math.PI * 2) / len; return `p.x * ${f(x * k)} + p.y * ${f(z * k)} - gkTime * ${f(Math.sqrt(9.81 * k))}`; };
+const MOTION = `
+uniform float gkTime;
+float gkLift(vec2 p) { return ${WAVES.slice(0, 3).map((w) => `sin(${PHASE(w)}) * ${f((w[3] * w[2]) / (Math.PI * 2) * 2.2)}`).join(' + ')}; }
+vec2 gkSlope(vec2 p) { return ${WAVES.map((w) => `vec2(${f(w[0])}, ${f(w[1])}) * cos(${PHASE(w)}) * ${f(w[3])}`).join(' + ')}; }`;
+
+// rings of quads round the player, finer near by: waves need points to lift
+function rings() {
+  const radii = [0], pos = [], index = [], AROUND = 96;
+  for (let r = 1.5, d = 1.1; r < 5000; r += d) { radii.push(r); d *= r < 60 ? 1.02 : 1.35; }
+  for (const r of radii) for (let k = 0; k < AROUND; k++) { const a = (k / AROUND) * Math.PI * 2; pos.push(Math.cos(a) * r, 0, Math.sin(a) * r); }
+  for (let j = 0; j < radii.length - 1; j++) for (let k = 0; k < AROUND; k++) {
+    const a = j * AROUND + k, b = j * AROUND + ((k + 1) % AROUND);
+    index.push(a, b, a + AROUND, b, b + AROUND, a + AROUND);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  g.setIndex(index);
+  return g;
+}
+
+function sea(y, centre, time, mirror) {
   const m = new THREE.MeshStandardMaterial({ color: 0x05090d, roughness: 0.09, metalness: 0 });
   m.onBeforeCompile = (s) => {
     s.uniforms.gkTime = time;
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 gkW;').replace('#include <begin_vertex>', '#include <begin_vertex>\ngkW = (modelMatrix * vec4(position, 1.0)).xyz;');
+    Object.assign(s.uniforms, mirror.uniforms);
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 gkW;\n${MOTION}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+gkW = (modelMatrix * vec4(position, 1.0)).xyz;
+transformed.y += gkLift(gkW.xz) * (1.0 - smoothstep(25.0, 70.0, length(position.xz)));`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>
-uniform float gkTime; varying vec3 gkW;
-vec2 gkWave(vec2 p, vec2 dir, float len, float amp) {
-  float k = 6.2832 / len, w = sqrt(9.81 * k);
-  return dir * cos(dot(p, dir) * k - gkTime * w) * amp;
-}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 gkW;\nuniform sampler2D gkMirror;\nuniform mat4 gkMirrorMatrix;\nuniform float gkMirrorOn;\nvec2 gkBend;\n${MOTION}`)
       .replace('#include <normal_fragment_maps>', `
 float calm = 1.0 - smoothstep(60.0, 700.0, length(vViewPosition));
-vec2 slope = (gkWave(gkW.xz, vec2(0.8, 0.6), 7.3, 0.035) + gkWave(gkW.xz, vec2(-0.3, 0.95), 3.1, 0.03) + gkWave(gkW.xz, vec2(0.95, -0.31), 1.7, 0.025) + gkWave(gkW.xz, vec2(-0.7, -0.71), 0.9, 0.02)) * (0.25 + 0.75 * calm);
-normal = normalize(mat3(viewMatrix) * vec3(-slope.x, 1.0, -slope.y));`)
-      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = 0.15;');
+gkBend = gkSlope(gkW.xz) * (0.25 + 0.75 * calm);
+normal = normalize(mat3(viewMatrix) * vec3(-gkBend.x, 1.0, -gkBend.y));`)
+      .replace('#include <opaque_fragment>', `
+if (gkMirrorOn > 0.0) {
+  vec4 at = gkMirrorMatrix * vec4(gkW.x, gkW.y, gkW.z, 1.0);
+  vec2 uv = at.xy / at.w + gkBend * vec2(0.5, 1.1);
+  float glance = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0);
+  outgoingLight = mix(outgoingLight, texture2D(gkMirror, clamp(uv, 0.002, 0.998)).rgb, gkMirrorOn * (0.06 + 0.86 * glance));
+}
+#include <opaque_fragment>`)
+      // with the mirror picture there is nothing left for the screen-space pass to do
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a = mix(0.15, 1.0, gkMirrorOn);');
   };
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(7000, 7000).rotateX(-Math.PI / 2), m);
+  const mesh = new THREE.Mesh(rings(), m);
   mesh.position.set(centre.x, y, centre.z);
+  mesh.frustumCulled = false;
   return mesh;
 }
 
@@ -101,10 +135,13 @@ function lava(track, mood, noise, time) {
   return { meshes, material, glows };
 }
 
-export function createWater({ scene, track, mood, noise, time, seaY, centre, light }) {
+export function createWater({ scene, track, mood, noise, time, seaY, centre, light, quality }) {
   const B = mood.basin, meshes = [], materials = [];
+  let mirror = null;
   if (B?.water === 'sea' && seaY !== null) {
-    const m = sea(seaY, centre, time);
+    mirror = createMirror(seaY, track.sections.filter((q) => (q.feature ?? '').includes(B.match)), quality);
+    const m = sea(seaY, centre, time, mirror);
+    mirror.hide(m);
     meshes.push(m);
     materials.push(m.material);
   }
@@ -117,7 +154,11 @@ export function createWater({ scene, track, mood, noise, time, seaY, centre, lig
   if (meshes.length) scene.add(...meshes);
   return {
     y: seaY,
+    mirror,
+    // the mesh goes along with the player, in steps so that its points stay where the waves are sampled
+    update(focus) { if (mirror) { meshes[0].position.x = Math.round(focus.x / 2) * 2; meshes[0].position.z = Math.round(focus.z / 2) * 2; } },
     dispose() {
+      mirror?.dispose();
       for (const m of meshes) { m.geometry.dispose(); scene.remove(m); }
       for (const m of materials) m.dispose();
     },

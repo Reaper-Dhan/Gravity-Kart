@@ -34,6 +34,7 @@ export function createGrass({ scene, mood, quality, sunVisibility }) {
   const time = { value: 0 };
   const base = clump(mood.grass);
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide });
+  material.defines = { STANDARD: '', GK_LEAF: '0.7' };
   material.onBeforeCompile = (s) => {
     s.uniforms.gkTime = time;
     s.vertexShader = s.vertexShader

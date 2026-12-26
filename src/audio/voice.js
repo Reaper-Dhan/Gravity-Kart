@@ -22,7 +22,7 @@ export function createVoice(ctx, bank, out) {
   input.connect(air).connect(pan).connect(level).connect(out);
   const layers = new Map();
   const nodes = {};
-  let loud = 1, wasPush = 0, wasBrake = 0, brakeWait = 0, dist = -1, closing = 0, doppler = 1;
+  let loud = 1, wasPush = 0, wasBrake = 0, brakeWait = 0, dist = -1, closing = 0, doppler = 1, rush = 0;
   const amounts = { roll_asphalt: 0, roll_cobble: 0, roll_dirt: 0, roll_wood: 0, roll_metal: 0 };
 
   function layer(name, gain, rate, dt) {
@@ -46,25 +46,28 @@ export function createVoice(ctx, bank, out) {
 
   return {
     // mine: the kart the camera follows (it changes in the demo race behind the menus)
+    // returns how fast it went by, in m/s, in the moment another kart passes close to the ear, else 0
     update(s, dt, ear, mine) {
       const now = ctx.currentTime;
       const speed = Math.hypot(s.vx, s.vy, s.vz);
       const rx = s.x - ear.x, ry = s.y - ear.y, rz = s.z - ear.z, d = Math.hypot(rx, ry, rz);
 
-      let gain = 1, side = 0;
+      let gain = 1, side = 0, passed = 0;
       if (mine) gain = d > 9 ? Math.pow(9 / d, 0.8) : 1;
       else {
         gain = d > 45 ? 0 : Math.min(1, 4.5 / Math.max(d, 1)) * smooth(45, 25, d);
         side = d > 0.5 ? clamp((rx * ear.rx + ry * ear.ry + rz * ear.rz) / d, -1, 1) * 0.8 : 0;
         if (dist >= 0 && dt > 0) closing += (clamp((dist - d) / dt, -35, 35) - closing) * Math.min(1, dt * 8);
         doppler = SOUND / (SOUND - closing);
+        rush = Math.max(rush - dt * 6, closing);
+        if (closing < 0 && rush > 1.5) { if (d < 7) passed = rush; rush = 0; }
         dist = d;
         ease(nodes, 'cut', air.frequency, clamp(18000 / (1 + d / 14), 900, 18000), now, 0.1);
       }
       ease(nodes, 'level', level.gain, gain, now, 0.07);
       ease(nodes, 'pan', pan.pan, side, now, 0.07);
       loud = gain;
-      if (gain <= 0 && !layers.size) return;
+      if (gain <= 0 && !layers.size) return 0;
 
       let contact = 0, slip = 0, load = 0, rough = 0, wet = 0;
       for (const k of ROLLS) amounts[k] = 0;
@@ -101,6 +104,7 @@ export function createVoice(ctx, bank, out) {
       brakeWait -= dt;
       if (s.brake > 0.6 && wasBrake <= 0.6 && speed > 9 && brakeWait <= 0) { bank.shot('brake', input, 0.4, 0.9 + Math.random() * 0.25); brakeWait = 2.5; }
       wasBrake = s.brake;
+      return passed;
     },
     // where one-shot sounds of this kart go
     input,

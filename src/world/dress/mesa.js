@@ -219,7 +219,7 @@ function hoodoos(kit, material) {
   for (let v = 0; v < 3; v++) {
     scatter(kit, [
       { far: 110, castShadow: true, parts: [{ geometry: shape(v * 7 + 1, 18, 22), material }] },
-      { far: 700, parts: [{ geometry: shape(v * 7 + 1, 8, 9), material }] },
+      { far: 700, flat: 190, parts: [{ geometry: shape(v * 7 + 1, 8, 9), material }] },
     ], items.filter((_, i) => i % 3 === v));
   }
 }

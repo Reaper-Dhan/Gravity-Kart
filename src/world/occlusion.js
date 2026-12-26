@@ -39,33 +39,37 @@ export function createOcclusion({ field, heights, track }) {
       houses.get(k).push(box);
     }
   }
+  // runs thousands of times a frame in a town, so nothing here may allocate
+  let t0 = 0, t1 = 1;
+  function slab(o, r, lo, hi) {
+    if (r < 1e-6 && r > -1e-6) return o >= lo && o <= hi;
+    const a = (lo - o) / r, c = (hi - o) / r;
+    if (a < c) { if (a > t0) t0 = a; if (c < t1) t1 = c; } else { if (c > t0) t0 = c; if (a < t1) t1 = a; }
+    return t0 <= t1;
+  }
   function throughHouse(b, ex, ey, ez, dx, dy, dz) {
     const px = ex - b.x, pz = ez - b.z;
-    const ox = px * b.c - pz * b.s, oz = px * b.s + pz * b.c, rx = dx * b.c - dz * b.s, rz = dx * b.s + dz * b.c;
-    let t0 = 0, t1 = 0.97;
-    for (const [o, r, lo, hi] of [[ox, rx, -b.halfW, b.halfW], [oz, rz, -b.halfD, b.halfD], [ey, dy, b.bottom, b.top]]) {
-      if (Math.abs(r) < 1e-6) { if (o < lo || o > hi) return false; continue; }
-      const a = (lo - o) / r, c = (hi - o) / r;
-      t0 = Math.max(t0, Math.min(a, c)); t1 = Math.min(t1, Math.max(a, c));
-      if (t0 > t1) return false;
-    }
-    return true;
+    t0 = 0; t1 = 0.97;
+    return slab(px * b.c - pz * b.s, dx * b.c - dz * b.s, -b.halfW, b.halfW)
+      && slab(px * b.s + pz * b.c, dx * b.s + dz * b.c, -b.halfD, b.halfD)
+      && slab(ey, dy, b.bottom, b.top);
   }
 
   function blocked(ex, ey, ez, x, y, z) {
-    const dx = x - ex, dy = y - ey, dz = z - ez, flat = Math.hypot(dx, dz), n = Math.ceil(flat / (cell * 0.75));
+    const dx = x - ex, dy = y - ey, dz = z - ez, flat = Math.sqrt(dx * dx + dz * dz), n = Math.ceil(flat / (cell * 0.75));
     for (let i = 1; i < n; i++) {
       const t = i / n;
       if (groundAt(ex + dx * t, ez + dz * t) > ey + dy * t) return true;
     }
     if (houses.size) {
       const m = Math.ceil(flat / (GRID / 2));
-      let last = null;
+      let last = NaN;
       for (let i = 0; i <= m; i++) {
         const k = Math.floor((ex + (dx * i) / m) / GRID) * 65536 + Math.floor((ez + (dz * i) / m) / GRID);
         if (k === last) continue;
         last = k;
-        for (const b of houses.get(k) ?? []) if (throughHouse(b, ex, ey, ez, dx, dy, dz)) return true;
+        const near = houses.get(k);
+        if (near) for (let j = 0; j < near.length; j++) if (throughHouse(near[j], ex, ey, ez, dx, dy, dz)) return true;
       }
     }
     return false;

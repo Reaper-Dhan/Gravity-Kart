@@ -1,5 +1,6 @@
 // Many copies of a few models with per-copy level of detail: one instanced draw per level and part.
 import * as THREE from 'three';
+import { imposter } from './imposter.js';
 import { pack } from '../../core/pack.js';
 import { shadowOnly, forgetCaster, depthByKind, still } from '../../core/casters.js';
 
@@ -9,9 +10,12 @@ const ahead = new THREE.Vector3();
 
 // A shadow never needs the detail that is drawn, so the copies cast with stand-in parts (the first level's `shadow`, else
 // the next level's) through meshes of their own, filled whenever the scenery's shadows are baked (world/still.js).
-// levels: [{ parts: [{ geometry, material }], far, castShadow, shadow }] nearest first; items: [{ x, y, z, yaw, scale, color?, tilt? }]
+// levels: [{ parts: [{ geometry, material }], far, castShadow, shadow }] nearest first;
+// a last level with `flat` turns into cards from that many metres on; items: [{ x, y, z, yaw, scale, color?, tilt? }]
 export function scatter(kit, levels, items) {
   if (!items.length) return;
+  const end = levels.at(-1);
+  if (end.flat < end.far) levels = [...levels.slice(0, -1), { ...end, far: end.flat }, { far: end.far, parts: [imposter(kit, end.parts)] }];
   const cells = new Map();
   const q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), m = new THREE.Matrix4();
   const data = new Float32Array(items.length * 16), colors = new Float32Array(items.length * 3).fill(1);
@@ -39,7 +43,7 @@ export function scatter(kit, levels, items) {
 
   const root = new THREE.Group();
   let near = 0;
-  const pools = levels.map((level) => {
+  const pools = levels.map((level, li) => {
     const far = level.far, from = near;
     near = far;
     const meshes = level.parts.map(({ geometry, material }) => {
@@ -48,7 +52,7 @@ export function scatter(kit, levels, items) {
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(items.length * 3), 3);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.name = 'dress-copies';
-      mesh.receiveShadow = true;
+      mesh.receiveShadow = li < 2; // on the crossed cards of far trees shadows would show as upright stripes
       mesh.frustumCulled = false;
       mesh.count = 0;
       root.add(mesh);

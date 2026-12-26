@@ -3,6 +3,7 @@ import { getTrack, TRACK_IDS } from '../tracks/index.js';
 import { EDGES } from '../core/track.js';
 import { clamp, smooth } from '../core/math.js';
 import { createBank } from './bank.js';
+import { createSynth } from './synth.js';
 import { createVoice, ease } from './voice.js';
 
 const ECHO = { tunnel: 0.55, tube: 0.65, gallery: 0.3, arcade: 0.25 };
@@ -25,8 +26,9 @@ export function createAudio({ context } = {}) {
   const effects = gain(master), music = gain(master, 0.55), duck = gain(music);
   const world = gain(effects), interfaceBus = gain(effects), ambience = gain(effects);
   const karts = gain(world);
+  const synth = createSynth(ctx, karts);
 
-  // reverb: an impulse of decaying noise, the one sound here that is not a recording
+  // reverb: an impulse of decaying noise
   const echo = gain(null, 0);
   const convolver = node(ctx.createConvolver(), gain(world, 0.9));
   const impulse = ctx.createBuffer(2, Math.floor(ctx.sampleRate * 1.6), ctx.sampleRate);
@@ -91,6 +93,7 @@ export function createAudio({ context } = {}) {
     stopBeds();
     for (const v of voices.values()) v.dispose();
     voices.clear();
+    synth.hush();
     progress = leadS = 0;
     final = false;
     track = TRACK_IDS.includes(next) ? getTrack(next) : null;
@@ -169,12 +172,17 @@ export function createAudio({ context } = {}) {
     kart(id, s, dt, isMe) {
       if (!s) { voices.get(id)?.dispose(); voices.delete(id); return; }
       if (paused) return;
-      voice(id).update(s, dt, ear, isMe);
+      const passed = voice(id).update(s, dt, ear, isMe);
+      if (passed && track) {
+        const rx = s.x - ear.x, ry = s.y - ear.y, rz = s.z - ear.z, d = Math.max(1, Math.hypot(rx, ry, rz));
+        synth.pass(passed, clamp((rx * ear.rx + ry * ear.ry + rz * ear.rz) / d, -1, 1), Math.min(1, 2.5 / d));
+      }
       if (!isMe || !track) return;
       leadS = s.s;
       progress = (s.s - track.startS) / (track.finishS - track.startS);
       track.frame(s.s, frame);
       const wet = ECHO[frame.feature] ?? 0;
+      synth.ride(s, Math.hypot(s.vx, s.vy, s.vz), dt, track.def.rain && !wet ? 1 : 0);
       dry = wet ? 0 : dry + dt;
       if (wet && !echoing) { echo.connect(convolver); echoing = true; } else if (echoing && dry > 3) { echo.disconnect(); echoing = false; }
       ease(reverb, 'echo', echo.gain, wet, ctx.currentTime, 0.25);
@@ -205,6 +213,7 @@ export function createAudio({ context } = {}) {
       stopBeds();
       for (const v of voices.values()) v.dispose();
       voices.clear();
+      synth.dispose();
       bank.dispose();
       for (const n of made) n.disconnect();
       if (!context) ctx.close();
