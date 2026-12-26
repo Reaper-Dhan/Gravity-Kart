@@ -1,13 +1,13 @@
 // Shared PBR texture sets from public/assets/tex/<name>/, with plain stand-ins for missing files.
 // Geometry UVs are in metres: a material repeats its texture once every `tile` metres.
 import * as THREE from 'three';
+import { assetBlob } from '../core/files.js';
 
 const PLAIN = { grass: [96, 104, 58], forest_floor: [78, 70, 46], alpine_rock: [118, 112, 106], snow: [225, 230, 240], asphalt: [78, 78, 80], dirt: [128, 96, 68], sand: [176, 140, 100],
   gravel: [128, 118, 104], cobble: [100, 96, 92], wood_planks: [120, 92, 64], basalt: [66, 62, 62], volcanic_rock: [74, 66, 62], ash: [92, 86, 84], metal_plate: [110, 112, 116], concrete: [140, 138, 132],
   stone_wall: [128, 120, 108], red_rock: [150, 90, 60], straw: [190, 160, 90] };
 const CLIFFS = ['alpine_rock', 'red_rock', 'volcanic_rock', 'basalt'], WALLS = ['stone_wall', 'brick', 'plaster', 'roof_tiles', 'slate', 'concrete'];
 export const tileSize = (name) => (CLIFFS.includes(name) ? 4 : WALLS.includes(name) ? 2 : 2.5);
-export const assetUrl = (path) => new URL(`assets/${path}`, document.baseURI).href;
 
 export function createMaterials(renderer, anisotropy, maxSize) {
   const textures = new Map(), materials = new Map(), pending = [];
@@ -31,11 +31,10 @@ export function createMaterials(renderer, anisotropy, maxSize) {
     return new THREE.Vector3(...sum.map((v) => v / 256));
   }
 
-  async function decode(url) {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  async function decode(path) {
+    const blob = await assetBlob(path);
     const size = maxSize ? { resizeWidth: maxSize, resizeHeight: maxSize, resizeQuality: 'high' } : {};
-    return createImageBitmap(await res.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...size });
+    return createImageBitmap(blob, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...size });
   }
 
   // The asphalt photograph has long cracks that would repeat as ruled lines: rebuild it from its clean strip.
@@ -80,7 +79,7 @@ export function createMaterials(renderer, anisotropy, maxSize) {
         for (const c of [t, ...entry.copies]) c.needsUpdate = true;
         done();
       };
-      decode(assetUrl(`tex/${name}/${kind}.webp`)).then(
+      decode(`tex/${name}/${kind}.webp`).then(
         (image) => finish(name === 'asphalt' ? heal(image) : image),
         () => finish(solid(...(kind === 'color' ? PLAIN[name] ?? [128, 128, 128] : kind === 'normal' ? [128, 128, 255] : [255, 230, 0]))),
       );

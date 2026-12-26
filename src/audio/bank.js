@@ -1,16 +1,16 @@
 // Fetches and decodes the recordings on demand, and plays them.
-const base = () => new URL('assets/audio/', document.baseURI);
+import { assetBlob, assetJson } from '../core/files.js';
 
 export function createBank(ctx) {
   const buffers = new Map(), pending = new Map(), loops = {};
   let dead = false;
-  const manifest = fetch(new URL('manifest.json', base())).then((r) => r.json()).then((m) => Object.assign(loops, m.loops)).catch((e) => console.warn('audio manifest', e));
+  const manifest = assetJson('audio/manifest.json').then((m) => Object.assign(loops, m.loops)).catch((e) => console.warn('audio manifest', e));
 
   function load(name) {
     if (!pending.has(name)) {
       pending.set(name, manifest
-        .then(() => fetch(new URL(`${name}.mp3`, base())))
-        .then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.arrayBuffer(); })
+        .then(() => assetBlob(`audio/${name}.mp3`))
+        .then((blob) => blob.arrayBuffer())
         .then((data) => ctx.decodeAudioData(data))
         .then((buffer) => { if (!dead) buffers.set(name, buffer); return buffer; })
         .catch((e) => console.warn(`sound ${name}`, e)));

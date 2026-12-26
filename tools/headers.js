@@ -18,7 +18,5 @@ writeFileSync(`${site}/_headers`, `${folder}*
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
   Strict-Transport-Security: max-age=31536000
-${folder}assets/*.js
-  Cache-Control: public, max-age=31536000, immutable
-`);
+${['js', 'css', 'woff2', 'pack'].map((ext) => `${folder}assets/*.${ext}\n  Cache-Control: public, max-age=31536000, immutable\n`).join('')}`);
 console.log(`${site}${folder} written from ${dist}/`);

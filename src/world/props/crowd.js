@@ -1,4 +1,5 @@
 // Spectators and flags: figures that cheer, cloth that ripples.
+import { assetJson } from '../../core/files.js';
 import * as THREE from 'three';
 import { scatter } from './scatter.js';
 
@@ -43,7 +44,7 @@ export async function crowd(kit, people) {
   if (!people.length) return;
   const [map, normal, atlas] = await Promise.all([
     kit.texture('crowd.webp'), kit.texture('crowd_normal.webp'),
-    fetch(new URL('assets/props/crowd.json', document.baseURI)).then((r) => r.json()),
+    assetJson('props/crowd.json'),
   ]);
   normal.colorSpace = THREE.NoColorSpace;
   // umbrellas in the rain, and no shirtsleeves

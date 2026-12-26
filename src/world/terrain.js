@@ -1,4 +1,5 @@
 // Terrain meshes (built in a worker) and their material: four texture layers blended by slope, height and verge.
+import TerrainWorker from './terrain.worker.js?worker&inline';
 import * as THREE from 'three';
 import { createGround, GRASS_STRIP } from './ground.js';
 
@@ -203,7 +204,7 @@ function createPool(size, hello) {
     }
   };
   for (let i = 0; i < size; i++) {
-    const w = new Worker(new URL('./terrain.worker.js', import.meta.url), { type: 'module' });
+    const w = new TerrainWorker();
     w.onmessage = ({ data }) => { const { done } = w.job; idle.push(w); next(); done(data); };
     w.onerror = (e) => { failed?.(new Error(`terrain worker: ${e.message}`)); };
     w.postMessage(hello);

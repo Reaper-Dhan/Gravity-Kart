@@ -1,9 +1,10 @@
 // Scanned CC0 models (tools/assets/models.py): load once, then scatter with two levels of detail.
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { assetUrl } from '../../core/files.js';
 import { scatter } from './scatter.js';
 
 export async function loadModel(kit, name) {
-  const gltf = await new GLTFLoader().loadAsync(new URL(`assets/props/${name}.glb`, document.baseURI).href);
+  const gltf = await new GLTFLoader().loadAsync(await assetUrl(`props/${name}.glb`));
   const out = {};
   for (const level of ['lod0', 'lod1']) {
     const parts = [];

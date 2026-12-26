@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { assetBlob, assetUrl } from '../core/files.js';
 import { KARTS } from './catalog.js';
 
 const LAYERS = 16;
@@ -9,12 +10,8 @@ export const WHEELS = [[0.55, -0.12, 0.75], [-0.55, -0.12, 0.75], [0.55, -0.12, 
 export const assets = { textures: null, driver: null, karts: new Map() };
 let pending = null;
 
-const url = (name) => new URL(`assets/kart/${name}`, document.baseURI).href;
-
 async function pixels(name) {
-  const res = await fetch(url(name));
-  if (!res.ok) throw new Error(`${name}: ${res.status}`);
-  const bitmap = await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none' });
+  const bitmap = await createImageBitmap(await assetBlob(`kart/${name}`), { colorSpaceConversion: 'none' });
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
   const g = canvas.getContext('2d', { willReadFrequently: true });
   g.drawImage(bitmap, 0, 0);
@@ -64,7 +61,7 @@ function unpack(mesh, scale) {
 }
 
 async function model(name) {
-  const gltf = await new GLTFLoader().loadAsync(url(`${name}.glb`));
+  const gltf = await new GLTFLoader().loadAsync(await assetUrl(`kart/${name}.glb`));
   const parts = {};
   gltf.scene.traverse((o) => { if (o.isMesh) { parts[o.name] = unpack(o, 4); o.geometry.dispose(); } });
   return { parts, info: gltf.scene.userData };

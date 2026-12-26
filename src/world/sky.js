@@ -1,6 +1,7 @@
 // The HDRI sky: turned so its sun sits where the map wants it, used as background and as image based light.
 import * as THREE from 'three';
-import { assetUrl } from './assets.js';
+import { assetUrl } from '../core/files.js';
+import SkyWorker from './sky.worker.js?worker&inline';
 import { hazeGLSL } from './atmosphere.js';
 
 function texture(data, width, height) {
@@ -15,7 +16,7 @@ function texture(data, width, height) {
 
 function prepare(message) {
   return new Promise((done, reject) => {
-    const worker = new Worker(new URL('./sky.worker.js', import.meta.url), { type: 'module' });
+    const worker = new SkyWorker();
     worker.onmessage = ({ data }) => { worker.terminate(); done(data); };
     worker.onerror = (e) => { worker.terminate(); reject(new Error(`sky worker: ${e.message}`)); };
     worker.postMessage(message);
@@ -23,7 +24,7 @@ function prepare(message) {
 }
 
 export async function createSky(renderer, trackId, mood, small) {
-  const made = await prepare({ url: assetUrl(`sky/${trackId}.hdr`), sunsUrl: assetUrl('sky/sun.json'), trackId, mood, small });
+  const made = await prepare({ url: await assetUrl(`sky/${trackId}.hdr`), sunsUrl: await assetUrl('sky/sun.json'), trackId, mood, small });
   const background = texture(made.background, made.width, made.height);
   const source = texture(made.source, made.width, made.height);
   const pmrem = new THREE.PMREMGenerator(renderer);

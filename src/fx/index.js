@@ -1,5 +1,6 @@
 // Everything in the picture that is not solid: dust, spray, sparks, debris, tyre marks, air and ambient life.
 import * as THREE from 'three';
+import { assetUrl } from '../core/files.js';
 import { createPool } from './particles.js';
 import { createLight } from './light.js';
 import { createSkids } from './skids.js';
@@ -9,7 +10,8 @@ import { createAmbient } from './ambient.js';
 export { createCamera } from './camera.js';
 
 export function createFx(world) {
-  const atlas = new THREE.TextureLoader().load(new URL('assets/fx/atlas.webp', document.baseURI).href);
+  const atlas = new THREE.Texture();
+  assetUrl('fx/atlas.webp').then((url) => new THREE.ImageLoader().loadAsync(url)).then((image) => { atlas.image = image; atlas.needsUpdate = true; }).catch((e) => console.warn('fx atlas', e));
   atlas.premultiplyAlpha = false;
   const light = createLight(world);
   const soft = createPool(2600, atlas, light);

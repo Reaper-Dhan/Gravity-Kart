@@ -1,4 +1,5 @@
 // Shared tools for scenery: road-side placement, clearance checks, merged geometry and materials.
+import { assetUrl } from '../../core/files.js';
 import * as THREE from 'three';
 
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -99,7 +100,7 @@ export function createKit(ctx) {
   }
   const loader = new THREE.TextureLoader();
   async function texture(file) {
-    const t = await loader.loadAsync(new URL(`assets/props/${file}`, document.baseURI).href);
+    const t = await loader.loadAsync(await assetUrl(`props/${file}`));
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 8;
     owned.push(t);
