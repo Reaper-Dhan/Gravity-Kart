@@ -5,6 +5,7 @@ export const KARTS = [
   { id: 'comet', name: 'Comet 34', blurb: 'Hand-beaten aluminium streamliner, a thousand rivets and a tail fin.', stats: { speed: 5, grip: 2, weight: 3 } },
   { id: 'kestrel', name: 'Kestrel RS', blurb: 'Carbon tub, deep-section wheels and a fairing shaped in a shed wind tunnel.', stats: { speed: 4, grip: 4, weight: 2 } },
   { id: 'orehound', name: 'Ore Hound', blurb: 'A quarry tub on wheels. Rust, rivets, chain and patched steel.', stats: { speed: 2, grip: 3, weight: 5 }, wear: 1 },
+  { id: 'skytub', name: 'Sky Tub', blurb: 'Moulded plastic, chrome handlebars, feet up front. Straight off the hire rank.', stats: { speed: 3, grip: 4, weight: 2 } },
 ];
 
 // color: main, accent: stripes and second suit colour, ink: number plate lettering

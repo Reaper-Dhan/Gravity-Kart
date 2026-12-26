@@ -1,4 +1,4 @@
-"""Builds the five kart bodies. Usage: blender -b -P karts.py -- <out dir> [id ...]"""
+"""Builds the six kart bodies. Usage: blender -b -P karts.py -- <out dir> [id ...]"""
 import math, os, random, sys
 import numpy as np
 from mathutils import Vector, Matrix
@@ -376,8 +376,56 @@ def orehound(m, pm, lod):
     gear(m, lod, STEEL, RUST, LEATHER, STEEL)
     return dict(bags=racks(m, lod, RUST, (0, -.03, -.9)), lamps=lamps, wheels='steel')
 
+# ======================================================================= moulded plastic tub with handlebars
+def skytub(m, pm, lod):
+    # along the kart: half width, height of the rim, height of the tray inside (level with the rim: closed over)
+    HALF = [(-1.09, .3), (-1.05, .38), (-.98, .43), (-.72, .435), (-.55, .4), (-.36, .345), (0, .325), (.4, .335), (.62, .345), (.8, .33), (.95, .29), (1.05, .225), (1.1, .15)]
+    RIM = [(-1.09, -.03), (-1.05, .035), (-.98, .06), (-.72, .06), (-.55, .03), (-.36, -.045), (0, -.06), (.3, -.045), (.55, .02), (.7, .055), (.85, .05), (.98, .005), (1.05, -.05), (1.1, -.11)]
+    TRAY = [(-1.09, .3), (-.71, .3), (-.655, -.05), (-.62, -.262), (.53, -.262), (.6, -.12), (.66, .3), (1.1, .3)]
+    def smooth(table, z, w=.045): return sum(curve(table, z + w * k) for k in (-1, -.5, 0, .5, 1)) / 5
+    def ring(z):
+        W, top = smooth(HALF, z), smooth(RIM, z)
+        tray = min(curve(TRAY, z), top + .004); low = -.3 + max(0, z - .75) * .2 + max(0, -z - .8) * .2
+        half = [(W * .72, low), (W * .9, low + .02), (W - .008, low + .07), (W, lerp(low, top, .55)), (W + .006, top - .045), (W + .016, top - .03), (W + .018, top - .012), (W + .008, top), (W - .012, top + .005),
+                (W - .032, top), (W - .042, top - .016), (W - .05, top - .05), (W - .062, tray + .05), (W - .078, tray + .016), (W - .105, tray), (W * .3, tray)]
+        if lod == 2: half = [half[k] for k in (0, 2, 6, 8, 10, 13, 15)]
+        elif lod == 1: half = [half[k] for k in (0, 1, 3, 5, 7, 9, 11, 13, 14, 15)]
+        half = [(x, max(y, tray) if k > len(half) // 2 else y) for k, (x, y) in enumerate(half)]
+        return [V((x, y, z)) for x, y in half] + [V((-x, y, z)) for x, y in reversed(half)]
+    n = (64, 24, 12)[lod]
+    m.loft([ring(-1.09 + 2.19 * i / n) for i in range(n + 1)], PAINT, 1, cap=(True, True))
+    # arches over the back wheels, moulded on
+    a = (20, 9, 5)[lod]
+    for sx in (-1, 1):
+        rows = []
+        for k in range(a + 1):
+            t = math.radians(-2 + 178 * k / a)
+            sec = [(.4, .3), (.6, .3), (.632, .288), (.645, .255), (.633, .255), (.622, .278), (.6, .287), (.4, .287)]
+            rows.append([V((sx * x, -.12 + r * math.sin(t), -.75 + r * math.cos(t))) for x, r in sec])
+        m.loft(rows, PAINT, 1, cap=(True, True), flip=sx < 0)
+    if lod < 2:   # ribs in the tray, bumper strip, drain bolts
+        for x in (-.2, -.1, 0, .1, .2): m.box((.022, .012, .42), (x, -.258, .2), PAINT, 1, bevel=.004 if lod == 0 else 0, cell=1)
+        for z in (-.98, .97):
+            w = smooth(HALF, z) * .8
+            m.box((w * 2, .05, .05), (0, -.2, z + math.copysign(.075, z)), PLASTIC, bevel=.012 if lod == 0 else 0, cell=.2)
+    if lod == 0:
+        for sx in (-1, 1):
+            for z in (-.4, .0, .36): m.bolt((sx * .23, -.262, z), (0, 1, 0), .009)
+    # the hump the bars come out of
+    m.box((.13, .1, .3), (0, -.235, .13), PAINT, 1, bevel=.035 if lod == 0 else 0, seg=3, cell=1)
+    b = .014 if lod == 0 else 0
+    m.box((.36, .03, .32), (0, -.262, -.42), BLACKLEATHER, bevel=b, cell=1)
+    m.box((.36, .3, .03), (0, -.12, -.625), BLACKLEATHER, rot=R(-.32, 3, 'X'), bevel=b, cell=1)
+    for sx in (-1, 1):
+        plate(pm, m, (sx * .345, -.15, .02), (sx, 0, 0), (0, 1, 0), .3, .08, 'name', lod)
+    plate(pm, m, (0, -.09, -1.1), (0, 0, -1), (0, 1, 0), .24, .15, 'number', lod)
+    plate(pm, m, (0, .035, .93), (0, .93, .36), (0, .36, -.93), .16, .13, 'number', lod)
+    lamps = [lamp(m, (sx * .17, -.09, 1.075), lod, .038, PLASTIC) for sx in (-1, 1)]
+    gear(m, lod, POWDER, STEEL, bars=True)
+    return dict(bags=racks(m, lod, PLASTIC, (0, .075, -.88)), lamps=lamps, wheels='plastic', bars=True)
+
 # ======================================================================= build
-BUILD = dict(wireframe=wireframe, orchard=orchard, comet=comet, kestrel=kestrel, orehound=orehound)
+BUILD = dict(skytub=skytub, wireframe=wireframe, orchard=orchard, comet=comet, kestrel=kestrel, orehound=orehound)
 
 def subset(mesh, keep):
     out = Mesh()
@@ -420,5 +468,6 @@ for name in (ONLY or BUILD):
             glb.mesh('plate', pa, rigid(pa))
             info = dict(bags=got['bags'], lamps=[rounded(p) for p in got['lamps']])
         print(name, 'lod', lod, 'tris', len(parts['body']['T']) + len(parts['paint']['T']) + 4 * len(wa['T']), 'body', len(parts['body']['T']), 'paint', len(parts['paint']['T']), 'wheel', len(wa['T']))
-    info.update(bones=bones(), seat=list(SEAT), recline=RECLINE, wheel=dict(c=rounded(WHEEL_C), n=rounded(WHEEL_N), r=WHEEL_R), feet=[list(f) for f in FEET], ties=[dict(inner=list(t['inner']), outer=list(t['outer'])) for t in TIES])
+    steer = dict(c=rounded(BAR_C), n=rounded(BAR_N), r=BAR_R, turn=BAR_TURN, bars=True) if got.get('bars') else dict(c=rounded(WHEEL_C), n=rounded(WHEEL_N), r=WHEEL_R)
+    info.update(bones=bones(steer['c']), seat=list(SEAT), recline=RECLINE, wheel=steer, feet=[list(f) for f in FEET], ties=[dict(inner=list(t['inner']), outer=list(t['outer'])) for t in TIES])
     glb.save(os.path.join(OUT, f'{name}.glb'), info)

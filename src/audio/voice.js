@@ -2,7 +2,7 @@
 import { SURFACES } from '../core/track.js';
 import { clamp, smooth } from '../core/math.js';
 
-const GROUP = { asphalt: 'roll_asphalt', wet: 'roll_asphalt', basalt: 'roll_asphalt', cobble: 'roll_cobble', wetcobble: 'roll_cobble', dirt: 'roll_dirt', gravel: 'roll_dirt', sand: 'roll_dirt', ash: 'roll_dirt', snow: 'roll_dirt', ice: 'roll_asphalt', wood: 'roll_wood', metal: 'roll_metal' };
+const GROUP = { asphalt: 'roll_asphalt', wet: 'roll_asphalt', basalt: 'roll_asphalt', cobble: 'roll_cobble', wetcobble: 'roll_cobble', dirt: 'roll_dirt', gravel: 'roll_dirt', sand: 'roll_dirt', ash: 'roll_dirt', snow: 'roll_dirt', ice: 'roll_asphalt', wood: 'roll_wood', deck: 'roll_wood', metal: 'roll_metal' };
 const ROLLS = ['roll_asphalt', 'roll_cobble', 'roll_dirt', 'roll_wood', 'roll_metal'];
 const SOUND = 340;
 

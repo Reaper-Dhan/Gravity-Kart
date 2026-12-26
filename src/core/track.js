@@ -19,6 +19,7 @@ export const SURFACES = {
   ice: { grip: 0.3, roll: 0.008, rough: 0.002, dust: 'snow' },
   basalt: { grip: 0.95, roll: 0.014, rough: 0.008, dust: 'ash' },
   ash: { grip: 0.64, roll: 0.03, rough: 0.012, dust: 'ash' },
+  deck: { grip: 0.94, roll: 0.013, rough: 0.0035, dust: 'none' }, // painted boards on a steel frame
   metal: { grip: 0.8, roll: 0.01, rough: 0.004, dust: 'none' },
 };
 
@@ -29,6 +30,7 @@ export const EDGES = {
   wall: { solid: true, height: 1.1, bounce: 0.2, scrape: 0.4 }, // stone or concrete
   bales: { solid: true, height: 0.9, bounce: 0.05, scrape: 0.8 }, // straw, soft and slow
   fence: { solid: true, height: 1.1, bounce: 0.3, scrape: 0.35 }, // timber
+  tyres: { solid: true, height: 1.2, bounce: 0.5, scrape: 0.45 }, // a row of old car tyres in front of a pipe railing
   rock: { solid: true, height: 4, bounce: 0.15, scrape: 0.5 }, // a cliff face
   house: { solid: true, height: 6, bounce: 0.15, scrape: 0.45 }, // building fronts
 };
@@ -205,10 +207,28 @@ export function compileTrack(def) {
     }
     return legs;
   }
+  // A deck on stilts does not shape the hill: the land runs on below it, cut away only where it would come too close.
+  const CLEAR = 2.4; // metres kept free under the deck
+  function hillside(px, pz, out) {
+    let h = natural(px, pz) - def.stilts, near = Infinity;
+    out.s = -1; out.d = 0; out.dist = Infinity;
+    for (const { i, q } of nearLegs(px, pz)) {
+      const k = i * 3, flat = Math.hypot(T[k], T[k + 2]) || 1, away = Math.sqrt(q) - width[i] / 2;
+      h = Math.min(h, P[k + 1] - CLEAR + Math.max(0, away - 2) * 0.8);
+      if (away < near) {
+        const dx = px - P[k], dz = pz - P[k + 2];
+        near = away; out.dist = away;
+        out.s = clamp(i + clamp((dx * T[k] + dz * T[k + 2]) / flat, -1, 1), 0, length); out.d = (dx * -T[k + 2] + dz * T[k]) / flat;
+      }
+    }
+    out.h = h;
+    return out;
+  }
   const info = { h: 0, dist: 0, s: 0, d: 0 };
   // Height of the ground everywhere, the road's own bed included (the road mesh lies just above it).
   // out.dist = distance outside the nearest road edge (negative on the road), out.s / out.d = where along it.
   function land3(px, pz, out = info) {
+    if (def.stilts) return hillside(px, pz, out);
     const wild = natural(px, pz);
     let sum = 0, weight = 0, near = Infinity;
     out.s = -1; out.d = 0;
@@ -268,14 +288,15 @@ export function compileTrack(def) {
   const startS = 40; // front of the grid
   const finishS = length - (def.runout ?? 90);
   // Eight places, two by two, all behind the line
-  const gridSlot = (i) => ({ s: startS - 4 - Math.floor(i / 2) * 6 - (i % 2) * 2.5, d: i % 2 ? 1.9 : -1.9 });
+  const abreast = Math.min(1.9, frame(startS).half - 0.8);
+  const gridSlot = (i) => ({ s: startS - 4 - Math.floor(i / 2) * 6 - (i % 2) * 2.5, d: i % 2 ? abreast : -abreast });
   const bags = [];
   const roll = rng(`${def.id}-bags`);
   for (let s = 170; s < finishS - 160; s += 105 + roll() * 70) {
     const at = Math.round(s), f = frame(at);
     if (gap[at] || sections[which[at]].kick || gap[Math.min(n - 1, at + 25)] || gap[Math.max(0, at - 25)]) continue;
     const middle = (roll() - 0.5) * f.half, count = 2 + (roll() < 0.4 ? 1 : 0);
-    for (let k = 0; k < count; k++) bags.push({ id: bags.length, s: at + k * 7, d: clamp(middle, -f.half + 1.2, f.half - 1.2) });
+    for (let k = 0; k < count; k++) bags.push({ id: bags.length, s: at + k * 7, d: clamp(middle, -Math.max(0.4, f.half - 1.2), Math.max(0.4, f.half - 1.2)) });
   }
 
   return {

@@ -66,5 +66,22 @@
   ],
   "peak": 19.5,
   "skyMean": 0.93
+ },
+ "skydeck": {
+  "file": "skydeck.hdr",
+  "source": "rustig_koppie_puresky",
+  "dir": [
+   0.711,
+   0.493,
+   0.501
+  ],
+  "elevationDeg": 29.5,
+  "color": [
+   1.0,
+   0.96,
+   0.858
+  ],
+  "peak": 7227.1,
+  "skyMean": 0.121
  }
 }

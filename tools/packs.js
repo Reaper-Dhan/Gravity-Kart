@@ -15,8 +15,9 @@ const PACKS = {
   sounds: ['audio/manifest.json', 'audio/music_menu.mp3', ...'brake cheer crash_big crash_med crash_small crowd freewheel go horn1 horn2 lava metal1 metal2 push1 push2 push3 rattle roll_asphalt roll_cobble roll_dirt roll_metal roll_wood sandbag scrape skid straw1 straw2 thud1 thud2 ui_back ui_bag ui_beep ui_down ui_error ui_final ui_join ui_leave ui_move ui_ready ui_select ui_up ui_win wet wind wood1 wood2 amb_alpine'.split(' ').map((n) => `audio/${n}.mp3`)],
   // wanted by three or four maps, and the small files wanted by two
   shared: [...sets('asphalt', 'gravel', 'bark', 'concrete', 'metal_plate', 'wood_planks', 'straw', 'rusty_metal'), ...['crowd.json', 'crowd.webp', 'crowd_normal.webp', 'rock_slab.glb', 'boulder.glb', 'scrub.webp', 'rock_face.glb'].map((n) => `props/${n}`)],
-  masonry: sets('cobble', 'forest_floor', 'alpine_rock', 'stone_wall', 'plaster', 'slate'), // alpine and town
+  masonry: sets('cobble', 'forest_floor', 'alpine_rock', 'stone_wall', 'plaster', 'slate'), // alpine, town and skydeck
   alpine: ['sky/alpine.hdr', ...sets('grass', 'snow'), ...['fir_bough.webp', 'fir_tree.webp', 'rock_face_b.glb', 'stump.glb', 'log.glb'].map((n) => `props/${n}`)],
+  skydeck: ['sky/skydeck.hdr', ...sets('canopy'), 'props/leaf_spray.webp', 'props/leaf_tree.webp'],
   mesa: ['sky/mesa.hdr', ...sets('dirt', 'sand', 'red_rock'), 'props/boulder_desert.glb', 'props/cliff_desert.glb'],
   town: ['sky/town.hdr', ...sets('roof_tiles', 'brick'), 'props/barrel.glb', 'props/crate.glb', 'props/buoy.glb'],
   ember: ['sky/ember.hdr', ...sets('asphalt_worn', 'ash', 'volcanic_rock', 'basalt')],

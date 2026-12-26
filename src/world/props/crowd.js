@@ -85,10 +85,10 @@ export function gather(kit, list, from, to, side, { count, out = 1.3, deep = 2.5
 }
 
 // flags: [{ x, y, z, yaw, color }]
-export function flags(kit, items) {
+export function flags(kit, items, { map = null } = {}) {
   const cloth = new THREE.PlaneGeometry(1.5, 0.95, 10, 4).translate(0.78, 3.6, 0);
   const pole = new THREE.CylinderGeometry(0.035, 0.05, 4.2, 6).translate(0, 2.0, 0);
-  const fabric = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.75 });
+  const fabric = new THREE.MeshStandardMaterial({ map, side: THREE.DoubleSide, roughness: 0.75 });
   fabric.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = kit.time;
     sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>

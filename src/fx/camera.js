@@ -6,7 +6,7 @@ import { clamp, damp, smooth, lerp, noise2, rng } from '../core/math.js';
 
 const MODES = ['chase', 'close', 'hood', 'helmet', 'tv'];
 const ARM = { chase: { dist: 4.1, height: 1.25, look: 0.45 }, close: { dist: 2.7, height: 0.85, look: 0.4 } };
-const ON_BOARD = { hood: { y: 0.46, z: 0.32, turn: 0.35 }, helmet: { y: 0.8, z: 0.02, turn: 0.75 } };
+const ON_BOARD = { hood: { y: 0.46, z: 0.32, turn: 0.35 }, helmet: { y: 0.62, z: -0.54, turn: 0.55, down: 2 } };
 const ROOFED = /tunnel|gallery|tube|arcade/;
 const ROOF = 4.3, CLEAR = 0.35;
 const wrapAngle = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -127,7 +127,7 @@ export function createCamera(camera, track, { reducedMotion = false, fov = 62 } 
     fwd.lerp(F, 1 - Math.exp(-14 * dt)).normalize();
     up.lerp(U, 1 - Math.exp(-8 * dt)).normalize();
     const a = turn * view.turn, c = Math.cos(a), k = Math.sin(a);
-    target.set(fwd.x * c + fwd.z * k, fwd.y - 0.07, fwd.z * c - fwd.x * k).multiplyScalar(8).add(pos);
+    target.set(fwd.x * c + fwd.z * k, fwd.y - (view.down ?? 0.56) / 8, fwd.z * c - fwd.x * k).multiplyScalar(8).add(pos);
   }
 
   function trackside(s, dt) {

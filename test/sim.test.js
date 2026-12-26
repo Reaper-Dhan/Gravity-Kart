@@ -18,7 +18,8 @@ for (const id of TRACK_IDS) {
     for (const r of [fast, slow]) {
       assert.ok(r.time > 105 && r.time < 220, `time ${r.time}`);
       assert.equal(r.resets, 0, `resets at ${r.where}`);
-      assert.ok(r.top > 75 && r.top < 135, `top ${r.top}`);
+      const least = Math.min(75, (track.def.designSpeed ?? 19) * 4.4); // a narrow deck of U-turns is slower than a mountain road
+      assert.ok(r.top > least && r.top < 135, `top ${r.top}`);
     }
     assert.ok(slow.time > fast.time + 7, `${slow.time} vs ${fast.time}`);
   });

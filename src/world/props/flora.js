@@ -133,6 +133,72 @@ export async function firs(kit, items, { far = 900 } = {}) {
   ], items);
 }
 
+// Broadleaved trees, 10 m high and 7 m across at scale 1: sprays of leaves on the shell of a lumpy crown.
+export async function broadleaves(kit, items, { far = 700 } = {}) {
+  const [close, middle] = { low: [18, 60], medium: [24, 80], high: [40, 130], ultra: [55, 170] }[kit.quality];
+  const [card, whole] = await Promise.all([kit.texture('leaf_spray.webp'), kit.texture('leaf_tree.webp')]);
+  // a little light comes through the leaves, or every tree against the sun would be a black shape
+  const leaves = leafMaterial(kit, card, { emissive: 0x9fb060, emissiveMap: card, emissiveIntensity: 0.16 });
+  const impostor = leafMaterial(kit, whole, { alphaTest: 0.3, emissive: 0x9fb060, emissiveMap: whole, emissiveIntensity: 0.16 });
+  const bark = kit.mat('bark');
+  const lobes = [[0, 7.6, 0, 1.9], [1.5, 6.3, 0.5, 1.9], [-1.4, 6.5, 0.7, 1.8], [0.3, 6.1, -1.6, 1.9], [-0.4, 5.0, 1.5, 1.6], [1.1, 4.7, -0.9, 1.5], [-1.5, 4.8, -0.8, 1.5]];
+  const crown = (count, size) => {
+    const rnd = seeded(23), out = soup(), centre = new THREE.Vector3(0, 5.4, 0);
+    const n = new THREE.Vector3(), p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), v = new THREE.Vector3();
+    for (let k = 0; k < count; k++) {
+      const [x, y, z, r] = lobes[k % lobes.length];
+      const h = rnd() * 1.75 - 0.75, turn = rnd() * Math.PI * 2, flat = Math.sqrt(Math.max(0, 1 - h * h));
+      n.set(Math.cos(turn) * flat, h, Math.sin(turn) * flat);
+      p.set(x, y, z).addScaledVector(n, r * (0.72 + rnd() * 0.3));
+      n.x += (rnd() - 0.5) * 0.9; n.y += (rnd() - 0.2) * 0.9; n.z += (rnd() - 0.5) * 0.9;
+      n.normalize();
+      a.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).cross(n).normalize();
+      b.crossVectors(n, a);
+      const s = size * (0.8 + rnd() * 0.45) / 2, base = out.pos.length / 3;
+      for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        v.copy(p).addScaledVector(a, i * s).addScaledVector(b, j * s);
+        out.pos.push(v.x, v.y, v.z);
+        const deep = v.distanceTo(centre) / 4.2, c = 0.42 + 0.6 * Math.min(1, deep * deep) + 0.12 * (v.y - 5.4) / 4;
+        v.sub(centre).normalize(); // lit as one round crown and not as so many cards
+        out.nrm.push(v.x, v.y * 0.8 + 0.35, v.z);
+        out.uv.push((i + 1) / 2, (j + 1) / 2);
+        out.col.push(c, c, c);
+      }
+      out.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+    return geometryOf(out);
+  };
+  const wood = (sides) => {
+    const parts = [trunk(7.4, 0.2, sides)], up = new THREE.Vector3(0, 1, 0);
+    for (const [x, y, z] of lobes.slice(1, sides > 4 ? 5 : 1)) {
+      const from = new THREE.Vector3(0, y - 2.4, 0), dir = new THREE.Vector3(x, y, z).sub(from), len = dir.length();
+      parts.push(trunk(len, 0.09, 4, [1, 1, 1], 1).applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, dir.normalize())).translate(0, from.y, 0));
+    }
+    return mergeGeometries(parts);
+  };
+  const inside = (shade) => crossCards(5.4, 7.6, 3, shade).translate(0, 1.5, 0);
+  const fine = kit.quality === 'high' || kit.quality === 'ultra';
+  scatter(kit, [
+    { far: close, castShadow: true, shadow: [{ geometry: inside(1), material: impostor }], parts: [{ geometry: crown(fine ? 110 : 74, fine ? 1.9 : 2.2), material: leaves }, { geometry: inside(0.5), material: impostor }, { geometry: wood(7), material: bark }] },
+    { far: middle, castShadow: fine, parts: [{ geometry: crown(26, 3.1), material: leaves }, { geometry: inside(0.6), material: impostor }] },
+    { far, parts: [{ geometry: crossCards(8.2, 10.4, 2).translate(0, -0.7, 0), material: impostor }] },
+  ], items);
+}
+
+// Waist-high undergrowth of the same leaves
+export async function bushes(kit, items, { far = 120 } = {}) {
+  const map = await kit.texture('leaf_spray.webp');
+  const leaves = leafMaterial(kit, map, { emissive: 0x9fb060, emissiveMap: map, emissiveIntensity: 0.14 });
+  const clump = (count, cards) => {
+    const rnd = seeded(31);
+    return mergeGeometries(Array.from({ length: count }, () => crossCards(1.7, 1.5, cards, 0.75 + rnd() * 0.3).rotateX((rnd() - 0.5) * 0.7).rotateY(rnd() * 3).translate((rnd() - 0.5) * 1.6, rnd() * 0.5 - 0.35, (rnd() - 0.5) * 1.6)));
+  };
+  scatter(kit, [
+    { far: 35, castShadow: true, parts: [{ geometry: clump(5, 3), material: leaves }] },
+    { far, parts: [{ geometry: clump(3, 2), material: leaves }] },
+  ], items);
+}
+
 // Low clumps: alpine dwarf pine, desert sage and dry brush (tint through item colour).
 export async function scrub(kit, items, { far = 160 } = {}) {
   const map = await kit.texture('scrub.webp');

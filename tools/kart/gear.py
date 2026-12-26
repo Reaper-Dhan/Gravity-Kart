@@ -15,8 +15,11 @@ TIES = [dict(inner=(sx * .06, -.19, .60), outer=(sx * .455, -.14, .64)) for sx i
 ARM = lambda i: 2 + i * 3
 HUB = lambda i: 3 + i * 3
 
-def bones():
-    out = [dict(parent=-1, pos=[0, 0, 0]), dict(parent=0, pos=rounded(WHEEL_C))]
+# Handlebars instead of a wheel: the same bone, turning about a steeper column
+BAR_C = V((0, .17, -.04)); BAR_N = V((0, .8, -.6)); BAR_R = .27; BAR_TURN = .5
+
+def bones(steer=WHEEL_C):
+    out = [dict(parent=-1, pos=[0, 0, 0]), dict(parent=0, pos=rounded(steer))]
     for c in CORNERS:
         out += [dict(parent=0, pos=[math.copysign(PIVOT_X, c.x), -.14, c.z]), dict(parent=-1, pos=rounded(c)), dict(parent=len(out) + 1, pos=rounded(c))]
     out += [dict(parent=0, pos=list(t['inner'])) for t in TIES]
@@ -34,7 +37,7 @@ def spring(m, a, b, r, lod, layer, bone):
     for p in (a, b):
         if lod < 2: m.lathe([(0, -.012), (.02, -.012), (.02, .012), (0, .012)], p, (0, 0, 1), STEEL, 0, bone, segs=10)
 
-def gear(m, lod, arm_layer=POWDER, spring_layer=BRASS, rim_layer=LEATHER, spoke_layer=ALU):
+def gear(m, lod, arm_layer=POWDER, spring_layer=BRASS, rim_layer=LEATHER, spoke_layer=ALU, bars=False):
     sides = (10, 6, 4)[lod]
     for i, c in enumerate(CORNERS):
         sx = math.copysign(1, c.x); z = c.z
@@ -76,7 +79,51 @@ def gear(m, lod, arm_layer=POWDER, spring_layer=BRASS, rim_layer=LEATHER, spoke_
             m.tube([(sx * .23, -.27, z), (sx * .23, .015, z)], .017, arm_layer, sides=sides)
             if lod == 0: m.weld((sx * .23, -.02, z), (0, 1, 0), .017)
 
-    # steering: column, box, and the wheel on its own bone
+    if bars: handlebars(m, lod)
+    else: steering(m, lod, rim_layer, spoke_layer)
+
+    # pedals and the hand brake
+    for sx in (-1, 1):
+        rot = Matrix.Rotation(-.72, 3, 'X')
+        m.box((.11, .15, .012), (sx * .135, -.185, .485), ALU, rot=rot, bevel=.003 if lod == 0 else 0, cell=1)
+        m.tube([(sx * .135, -.275, .50), (sx * .135, -.19, .50)], .011, STEEL, sides=sides)
+        if lod == 0:
+            for k in range(4):
+                m.box((.1, .008, .008), V((sx * .135, -.185, .485)) + rot @ V((0, -.05 + k * .033, -.009)), ALU, rot=rot, bevel=.002, cell=1)
+    if bars: return
+    m.tube([(-.3, -.25, -.12), (-.31, -.02, -.02)], .012, STEEL, sides=sides)
+    m.tube([(-.31, -.02, -.02), (-.312, .05, .01)], .019, BLACKLEATHER, sides=sides)
+    if lod == 0:
+        m.box((.05, .05, .09), (-.3, -.245, -.12), POWDER, bevel=.01, cell=1)
+        m.tube([(-.308, -.01, -.005), (-.318, .03, -.035), (-.314, -.02, -.04)], .0045, STEEL, sides=5, bend=.02)
+        m.tube([(-.3, -.24, -.12), (-.24, -.26, -.4), (-.2, -.24, -.62)], .0045, RUBBER, sides=5, bend=.1)
+
+def handlebars(m, lod):
+    """Two bent chrome tubes rising from the floor between the knees, a brace across, rubber grips and a brake lever."""
+    sides = (12, 7, 4)[lod]
+    u = V((1, 0, 0)); w = BAR_N.cross(u).normalized()
+    if w.y < 0: w = -w
+    at = lambda a, b, c: BAR_C + u * a + w * b + BAR_N * c
+    m.lathe([(.05, -.02), (.05, 0), (.03, .03), (.02, .05), (.02, .1)], at(0, 0, -.52), BAR_N, RUBBER, segs=(18, 9, 5)[lod])
+    m.tube([at(0, 0, -.51), at(0, 0, -.2)], .014, STEEL, sides=sides)
+    if lod == 0: m.bolt(at(0, 0, -.2), BAR_N, .014, 1)
+    for sx in (-1, 1):
+        d = u * (sx * math.cos(.18)) + w * math.sin(.18); hand = BAR_C + d * BAR_R
+        m.tube([at(sx * .012, 0, -.25), at(sx * .02, .0, -.12), at(sx * .085, .055, .02), hand - d * .1, hand + d * .02], .0115, ALU, bone=1, sides=sides, bend=.07, bend_steps=(6, 3, 1)[lod])
+        m.tube([hand - d * .065, hand + d * .075], .0175, RUBBER, bone=1, sides=sides)
+        if lod == 0:
+            for k in range(7): m.lathe([(.0176, -.003), (.0192, 0), (.0176, .003)], hand + d * (-.055 + k * .019), d, RUBBER, 0, 1, segs=12)
+            m.lathe([(0, 0), (.02, 0), (.02, .006), (0, .008)], hand + d * .073, d, RUBBER, 0, 1, segs=12)
+    m.tube([at(-.088, .057, .024), at(0, .075, .045), at(.088, .057, .024)], .008, ALU, bone=1, sides=sides, bend=.03)
+    d = u * -math.cos(.18) + w * math.sin(.18); hand = BAR_C + d * BAR_R     # brake on the right
+    m.tube([hand - d * .085, hand - d * .075 + w * .035, hand + d * .035 + w * .042], .0055, STEEL, bone=1, sides=max(4, sides // 2), bend=.02)
+    if lod == 0:
+        m.box((.03, .03, .03), hand - d * .085, POWDER, bone=1, bevel=.006, cell=1)
+        m.tube([hand - d * .085, at(-.1, .13, .05), at(-.03, .06, -.1), at(0, .03, -.45)], .0035, RUBBER, sides=5, bend=.06)
+
+def steering(m, lod, rim_layer, spoke_layer):
+    sides = (10, 6, 4)[lod]
+    # column, box, and the wheel on its own bone
     foot = WHEEL_C - WHEEL_N * .56
     m.tube([WHEEL_C - WHEEL_N * .035, foot], .014, STEEL, sides=sides)
     m.box((.14, .06, .07), (foot.x, foot.y - .005, foot.z + .02), POWDER, bevel=.01 if lod == 0 else 0, cell=1)
@@ -101,21 +148,6 @@ def gear(m, lod, arm_layer=POWDER, spring_layer=BRASS, rim_layer=LEATHER, spoke_
         for a in (.18, math.pi - .18):      # thicker wraps where the hands go
             pts = [WHEEL_C + (u * math.cos(a + t) + w * math.sin(a + t)) * WHEEL_R for t in (-.32, -.16, 0, .16, .32)]
             m.tube(pts, .019, BLACKLEATHER, bone=1, sides=10, bend_steps=0)
-
-    # pedals and the hand brake
-    for sx in (-1, 1):
-        rot = Matrix.Rotation(-.72, 3, 'X')
-        m.box((.11, .15, .012), (sx * .135, -.185, .485), ALU, rot=rot, bevel=.003 if lod == 0 else 0, cell=1)
-        m.tube([(sx * .135, -.275, .50), (sx * .135, -.19, .50)], .011, STEEL, sides=sides)
-        if lod == 0:
-            for k in range(4):
-                m.box((.1, .008, .008), V((sx * .135, -.185, .485)) + rot @ V((0, -.05 + k * .033, -.009)), ALU, rot=rot, bevel=.002, cell=1)
-    m.tube([(-.3, -.25, -.12), (-.31, -.02, -.02)], .012, STEEL, sides=sides)
-    m.tube([(-.31, -.02, -.02), (-.312, .05, .01)], .019, BLACKLEATHER, sides=sides)
-    if lod == 0:
-        m.box((.05, .05, .09), (-.3, -.245, -.12), POWDER, bevel=.01, cell=1)
-        m.tube([(-.308, -.01, -.005), (-.318, .03, -.035), (-.314, -.02, -.04)], .0045, STEEL, sides=5, bend=.02)
-        m.tube([(-.3, -.24, -.12), (-.24, -.26, -.4), (-.2, -.24, -.62)], .0045, RUBBER, sides=5, bend=.1)
 
 def racks(m, lod, layer=STEEL, tail=(0, -.04, -.93)):
     """Shelves beside the cockpit and on the tail for the sandbags; returns where bags sit."""
@@ -182,7 +214,7 @@ def wheel(lod, style):
         m.tube([(.04, 0, .15), (.052, 0, .118)], .005, BRASS, sides=6)
     rim = BLACKLEATHER
     if style == 'carbon': rim_prof, rim = [(.172, -.05), (.155, -.048), (.118, -.012), (.118, .012), (.155, .048), (.172, .05)], CARBON
-    elif style == 'steel': rim_prof, rim = [(.174, -.052), (.158, -.05), (.14, -.032), (.14, .032), (.158, .05), (.174, .052)], RUST
+    elif style in ('steel', 'plastic'): rim_prof, rim = [(.174, -.052), (.158, -.05), (.14, -.032), (.14, .032), (.158, .05), (.174, .052)], RUST if style == 'steel' else PLASTIC
     else: rim_prof, rim = [(.175, -.05), (.162, -.052), (.156, -.042), (.142, -.02), (.142, .02), (.156, .042), (.162, .052), (.175, .05)], ALU
     if lod == 2: rim_prof = [rim_prof[0], rim_prof[2], rim_prof[-3], rim_prof[-1]]
     m.lathe(rim_prof[::-1], (0, 0, 0), x, rim, segs=(48, 16, 8)[lod])
@@ -215,7 +247,7 @@ def wheel(lod, style):
         for k in range(6):
             a = 2 * math.pi * k / 6
             outline = [(.04, -.022), (.146, -.042), (.146, .042), (.04, .022)]
-            m.prism(outline, .014, RUST, bevel=.004 if lod == 0 else 0, seg=2, to=lambda u, v, w, a=a: ry(a, u) + ry(a + math.pi / 2, v) + V((w + .018, 0, 0)))
+            m.prism(outline, .014, rim, bevel=.004 if lod == 0 else 0, seg=2, to=lambda u, v, w, a=a: ry(a, u) + ry(a + math.pi / 2, v) + V((w + .018, 0, 0)))
             if lod == 0:
                 m.bolt(ry(a + .52, .04, .064), (1, 0, 0), .0085, washer=True)
                 m.bolt(ry(a, .128, .026), (1, 0, 0), .007)

@@ -36,6 +36,18 @@ export function createKit(ctx) {
     return near;
   }
 
+  // Every sample (one per 2 m) whose centre line passes within reach of a point: all levels of a road that crosses itself
+  function legs(x, z, reach) {
+    const out = [];
+    for (let a = Math.floor((x - reach) / CELL); a <= Math.floor((x + reach) / CELL); a++) for (let b = Math.floor((z - reach) / CELL); b <= Math.floor((z + reach) / CELL); b++) {
+      for (const i of hash.get(`${a},${b}`) ?? []) {
+        const flat = Math.hypot(x - track.P[i * 3], z - track.P[i * 3 + 2]);
+        if (flat < reach) out.push({ i, y: track.P[i * 3 + 1], out: flat - track.width[i] / 2 });
+      }
+    }
+    return out;
+  }
+
   // Road frame helpers. side is -1 (left) or +1 (right), out = metres beyond the road edge.
   const f = {};
   function beside(s, side, out, lift = 0) {
@@ -218,7 +230,7 @@ export function createKit(ctx) {
   }
 
   return {
-    ctx, track, quality, ground, time, rand: ctx.rng, clearance, beside, at, yawAt, matrix, runs, edgeRuns, featureRuns,
+    ctx, track, quality, ground, time, rand: ctx.rng, clearance, legs, beside, at, yawAt, matrix, runs, edgeRuns, featureRuns,
     mat, plain, canvasTexture, texture, build, flush, own: (o) => (owned.push(o), o),
     dispose() { for (const o of owned) o.dispose(); owned.length = 0; },
   };

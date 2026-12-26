@@ -17,6 +17,7 @@ const LOOKS = {
   ice: { tex: 'snow', tile: 5, tint: [0.75, 0.85, 1] },
   basalt: { tex: 'asphalt_worn', tile: 3.4, tint: [0.62, 0.58, 0.58], paved: 0.3 },
   ash: { tex: 'ash', tile: 3, tint: [0.75, 0.7, 0.68], loose: 1 },
+  deck: { tex: 'concrete', tile: 3, tint: [0.06, 0.11, 0.5], deck: 1 }, // the colour is mixed in the shader
   metal: { tex: 'metal_plate', tile: 2, tint: [0.8, 0.8, 0.82], metal: 1 },
 };
 const SHOULDERS = {
@@ -103,6 +104,46 @@ const SURFACE = `
 #endif
   }
 #endif
+#ifdef GK_DECK
+  {
+    // painted boards: seams, worn and patched paint, white dashes down the middle, orange ones at the tyres
+    float worn = smoothstep(0.6, 0.78, n2.g * 0.6 + n1.r * 0.5);
+    col = vec3(0.011, 0.026, 0.142) * (0.86 + 0.28 * n1.g) * (0.9 + 0.2 * n2.r) * (0.94 + 0.12 * gkSample(mapA, uv, avgA).r / max(avgA.r, 0.02));
+    col = mix(col, vec3(0.035, 0.065, 0.19), 0.3 * worn);
+    vec2 board = vec2(abs(d), mod(s, 2.44));
+    float px = fwidth(s) + 0.004, across = fwidth(d) + 0.003;
+    float seam = 1.0 - smoothstep(0.004, 0.012 + px, min(board.y, 2.44 - board.y));
+    col *= 1.0 - 0.45 * seam * (1.0 - smoothstep(18.0, 60.0, dist));
+    // rubber where everybody brakes and turns, dust and dirt along the tyres
+    col *= 1.0 - 0.32 * ruts * smoothstep(0.35, 0.7, n3.g);
+    col = mix(col, vec3(0.05, 0.045, 0.036), 0.75 * smoothstep(halfW - 0.1, halfW + 0.5, abs(d) + (n2.b - 0.5) * 0.5));
+    rough = 0.3 + 0.16 * n2.g + 0.18 * worn + 0.12 * ruts;
+    tn *= 0.3;
+    metal = 0.0; ao = 1.0;
+    float chipped = smoothstep(0.3, 0.42, n2.b * 0.7 + n1.a * 0.5);
+    float dash = (1.0 - smoothstep(0.55, 0.55 + px, abs(mod(s, 4.0) - 2.0))) * (1.0 - smoothstep(0.05, 0.05 + across, abs(d)));
+    col = mix(col, vec3(0.55, 0.56, 0.56), dash * chipped * 0.95);
+    float rim = (1.0 - smoothstep(0.32, 0.32 + px, abs(mod(s, 2.44) - 1.22))) * (1.0 - smoothstep(0.055, 0.055 + across, abs(abs(d) - (halfW - 0.02))));
+    col = mix(col, vec3(0.72, 0.3, 0.01), rim * chipped * 0.95);
+    rough = mix(rough, 0.6, max(dash, rim) * chipped);
+    // fallen leaves
+    if (dist < 45.0) {
+      vec2 spot = vec2(d, s) * 1.7, cell = floor(spot);
+      vec4 dice = texture2D(gkNoise, (cell + 0.5) * vec2(0.0703, 0.1132) + 0.37);
+      vec4 more = texture2D(gkNoise, (cell + 0.5) * vec2(0.1914, 0.0547));
+      float want = 0.6 - 0.12 * smoothstep(halfW * 0.4, halfW + 0.4, abs(d));
+      if (dice.r > want) {
+        vec2 q = fract(spot) - 0.5 - (more.rg - 0.5) * 0.9;
+        float a = dice.g * 25.0;
+        q = mat2(cos(a), sin(a), -sin(a), cos(a)) * q;
+        float leaf = 1.0 - smoothstep(0.8, 1.0, length(q / vec2(0.045, 0.085 + 0.03 * more.b)));
+        leaf *= 1.0 - smoothstep(25.0, 45.0, dist);
+        col = mix(col, mix(vec3(0.34, 0.2, 0.03), vec3(0.16, 0.07, 0.02), step(0.5, dice.b)), leaf);
+        rough = mix(rough, 0.85, leaf);
+      }
+    }
+  }
+#endif
   // start line and chequered finish
   float atStart = step(abs(s - gkLines.x), 0.18), atEnd = step(abs(s - gkLines.y), 0.8);
   float check = mod(floor(d / 0.4) + floor((s - gkLines.y) / 0.4), 2.0);
@@ -111,6 +152,9 @@ const SURFACE = `
 
   // the edge breaks up into the shoulder
   float side = smoothstep(-0.14, 0.14, abs(d) - halfW + (n2.a - 0.5) * 0.7 + (n1.b - 0.5) * 0.35);
+#ifdef GK_DECK
+  side = 0.0;
+#endif
   if (side > 0.001) {
     vec2 us = vec2(d, s) / tileS;
     col = mix(col, gkSample(mapS, us, avgS) * tintS * (0.8 + 0.4 * n1.a), side);
@@ -165,6 +209,7 @@ function surfaceMaterial(ctx, a, b) {
   m.defines = { STANDARD: '', GK_METAL: A.metal ? '1.0' : '0.0', GK_LOOSE: A.loose ? 1 : 0 };
   if (A.paved) m.defines.GK_PAVED = A.paved.toFixed(1);
   if (A.paved === 1) m.defines.GK_PAINT = '';
+  if (A.deck) m.defines.GK_DECK = '';
   if (b !== a) m.defines.GK_MIX = '';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
@@ -217,17 +262,18 @@ export function createRoad(ctx) {
   }
 
   const f = {};
+  const hangs = (q) => q.bridge || track.def.stilts; // nothing but air beyond its edges
   const sectionAt = (s) => { for (const q of sections) if (s < q.s1) return q; return sections[sections.length - 1]; };
 
   // columns across the road: [d, height above the road plane]
   function profile(q, s) {
     track.frame(s, f);
     const half = f.half;
-    const out = (edge) => half + (q.bridge ? EDGE_OFFSET + 0.35 : EDGES[edge].solid ? EDGE_OFFSET + 0.75 : SHOULDER + 0.15);
+    const out = (edge) => half + (hangs(q) ? EDGE_OFFSET + 0.35 : EDGES[edge].solid ? EDGE_OFFSET + 0.75 : SHOULDER + 0.15);
     const l = out(q.left), r = out(q.right);
-    const cols = [q.bridge ? [-l, -0.45] : [-l - 0.9, -1.7], [-l, q.bridge ? 0 : -0.05], [-half - 0.35, -0.004]];
+    const cols = [hangs(q) ? [-l, -0.45] : [-l - 0.9, -1.7], [-l, hangs(q) ? 0 : -0.05], [-half - 0.35, -0.004]];
     for (const t of [-1, -0.5, 0, 0.5, 1]) cols.push([half * t, 0]);
-    cols.push([half + 0.35, -0.004], [r, q.bridge ? 0 : -0.05], q.bridge ? [r, -0.45] : [r + 0.9, -1.7]);
+    cols.push([half + 0.35, -0.004], [r, hangs(q) ? 0 : -0.05], hangs(q) ? [r, -0.45] : [r + 0.9, -1.7]);
     return cols;
   }
 
@@ -250,7 +296,7 @@ export function createRoad(ctx) {
     const flat = g.toNonIndexed();
     g.dispose();
     flat.computeVertexNormals();
-    add(flat, ctx.materials.get(q.surface === 'wood' ? 'wood_planks' : 'concrete', { tint: 0x8a8580 }), ox, oy, oz).castShadow = true;
+    add(flat, ctx.materials.get(q.surface === 'wood' ? 'wood_planks' : q.surface === 'deck' ? 'metal_plate' : 'concrete', { tint: q.surface === 'deck' ? 0xa8adb0 : 0x8a8580 }), ox, oy, oz).castShadow = true;
   }
 
   // underside of a bridge deck
@@ -317,7 +363,7 @@ export function createRoad(ctx) {
     g.setIndex(index);
     g.computeBoundingSphere();
     add(g, material(q.surface, blends ? prev.surface : q.surface), ox, oy, oz);
-    if (q.bridge) deck(q, rows, ox, oy, oz);
+    if (hangs(q)) deck(q, rows, ox, oy, oz);
   }
 
   // split into pieces at section and gap boundaries

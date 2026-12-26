@@ -6,7 +6,7 @@ import { createBank } from './bank.js';
 import { createVoice, ease } from './voice.js';
 
 const ECHO = { tunnel: 0.55, tube: 0.65, gallery: 0.3, arcade: 0.25 };
-const AMBIENCE = { alpine: ['amb_alpine', 0.55], mesa: ['amb_mesa', 0.6], town: ['amb_town', 0.6], ember: ['amb_ember', 0.7], menu: ['amb_alpine', 0.25] };
+const AMBIENCE = { alpine: ['amb_alpine', 0.55], skydeck: ['amb_alpine', 0.5], mesa: ['amb_mesa', 0.6], town: ['amb_town', 0.6], ember: ['amb_ember', 0.7], menu: ['amb_alpine', 0.25] };
 const SFX = ['wind', 'roll_asphalt', 'roll_cobble', 'roll_dirt', 'roll_wood', 'roll_metal', 'wet', 'rattle', 'freewheel', 'skid', 'scrape', 'brake', 'push1', 'push2', 'push3', 'crash_small', 'crash_med', 'crash_big', 'wood1', 'wood2', 'straw1', 'straw2', 'metal1', 'metal2', 'sandbag', 'thud1', 'thud2', 'horn1', 'horn2', 'go', 'cheer', 'crowd', 'ui_move', 'ui_select', 'ui_back', 'ui_ready', 'ui_error', 'ui_join', 'ui_leave', 'ui_beep', 'ui_up', 'ui_down', 'ui_final', 'ui_win', 'ui_bag'];
 const UI = { move: ['ui_move', 0.35], select: ['ui_select', 0.6], back: ['ui_back', 0.5], ready: ['ui_ready', 0.6], error: ['ui_error', 0.6], join: ['ui_join', 0.5], leave: ['ui_leave', 0.5], countdown: ['ui_beep', 0.8], go: ['go', 0.9], 'position-up': ['ui_up', 0.45], 'position-down': ['ui_down', 0.45], final: ['ui_final', 0.7], win: ['ui_win', 0.8], bag: ['ui_bag', 0.7] };
 
@@ -94,7 +94,7 @@ export function createAudio({ context } = {}) {
     track = TRACK_IDS.includes(next) ? getTrack(next) : null;
     karts.gain.setTargetAtTime(track ? 1 : 0.18, ctx.currentTime, 0.1);
     echo.gain.setTargetAtTime(0.04, ctx.currentTime, 0.1);
-    tune = next ? `music_${next}` : null;
+    tune = next ? `music_${track?.def.sounds ?? next}` : null; // a map may borrow another's music
     if (!tune) return;
     bank.load(tune);
     if (next !== 'menu') bank.load(`${tune}_fire`);

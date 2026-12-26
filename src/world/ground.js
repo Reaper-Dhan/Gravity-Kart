@@ -83,6 +83,8 @@ export function createGround(track, mood) {
       if (M.kind === 'buttes') {
         const a = fbm2(u * 1.3, v * 1.3, seed);
         add = smooth(0.05, 0.11, a) * M.height * 0.6 + smooth(0.2, 0.25, a) * M.height * 0.4 + ridge2(u * 4, v * 4, seed + 3, 3) * 18;
+      } else if (M.kind === 'hills') { // round and wooded, no bare crests
+        add = M.height * (0.62 + 1.1 * fbm2(u * 0.9, v * 0.9, seed, 3)) + fbm2(u * 5, v * 5, seed + 8, 3) * 26;
       } else {
         const r = ridge2(u, v, seed, 6);
         add = Math.pow(r, 1.7) * M.height * (0.75 + 0.5 * fbm2(u * 0.4, v * 0.4, seed + 5, 3)) + fbm2(u * 6, v * 6, seed + 8, 3) * 22;
@@ -105,6 +107,7 @@ export function createGround(track, mood) {
   // The road simply begins at s = 0: behind it the cutting closes into a hill instead of ending in a square face.
   const flat = Math.hypot(T[0], T[2]);
   function headland(x, z, h) {
+    if (track.def.stilts) return h; // a deck may begin in the air
     const dx = x - P[0], dz = z - P[2];
     const back = -(dx * T[0] + dz * T[2]) / flat;
     if (back <= 0 || back > 420) return h;
@@ -211,7 +214,8 @@ export function createGround(track, mood) {
       const snow = smooth(-12, 30, h - G.snowLine + fbm2(wx / 60, wz / 60, seed + 13, 4) * 45);
       let top = snow;
       if (G.strata) top = smooth(0.15, 0.4, fbm2(wx / 140, wz / 140, seed + 14, 3));
-      if (G.farTop) top = smooth(60, 240, outside(wx, wz) + (near ? Math.min(dist, 40) : 40) * 2);
+      if (Array.isArray(G.farTop)) top = smooth(G.farTop[0], G.farTop[1], near ? dist : Infinity);
+      else if (G.farTop) top = smooth(60, 240, outside(wx, wz) + (near ? Math.min(dist, 40) : 40) * 2);
       data[v * 4] = 255 * Math.max(patch * 0.85, verge);
       data[v * 4 + 1] = 255 * top;
       // baked sun visibility

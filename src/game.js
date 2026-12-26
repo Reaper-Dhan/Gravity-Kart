@@ -39,7 +39,7 @@ export function createRace(options) {
   let shake = 0;
 
   for (const r of options.racers) {
-    const model = createKartModel({ ...r.look, name: r.name });
+    const model = createKartModel({ ...r.look, ...(track.def.kart && { kart: track.def.kart }), name: r.name }); // some places have karts of their own
     world.lit(model.group);
     world.scene.add(model.group);
     if (track.def.night) model.headlights(true, r.kind === 'me');
@@ -50,6 +50,7 @@ export function createRace(options) {
       input: IDLE, others: [], last: IDLE,
     });
   }
+  const introOf = (now) => (demo ? 1 : clamp((now - began) / Math.max(1, startAt - began - 3600), 0, 1)); // the fly-by before the start
   const me = racers.find((r) => r.kind === 'me') ?? null;
   for (const r of racers) r.others = racers.filter((o) => o !== r).map((o) => o.state);
   const order = [...racers];
@@ -202,13 +203,14 @@ export function createRace(options) {
       const far = Math.hypot(r.view.x - eye.x, r.view.y - eye.y, r.view.z - eye.z);
       r.model.setDetail(far < near ? 0 : far < mid ? 1 : 2);
       r.model.update(r.view, dt, { horn: r.horn, won: r.ms !== null && order[0] === r, lookBack: r === me && buttons.look });
+      r.model.headless(r === me && camera.mode === 'helmet' && !me.state.finished && !buttons.look && introOf(now) >= 1);
       r.model.group.visible = !(r === me && (camera.mode === 'hood' && !me.state.finished));
       if (dt) { fx.kart(r.id, r.view, dt); audio.kart(r.id, r.view, dt, r === lead); }
     }
     field.thrown(thrown.list);
     field.update(dt);
 
-    const intro = demo ? 1 : clamp((now - began) / Math.max(1, startAt - began - 3600), 0, 1);
+    const intro = introOf(now);
     camera.update(dt, lead.view, { lookBack: buttons.look, others: lead.others, intro, finished: !!me?.state.finished });
     audio.listener(world.camera);
     fx.update(dt, world.camera);

@@ -182,7 +182,7 @@ export function createKartFx({ world, soft, hot, skids }) {
             soft.add();
             if (Math.random() < 0.18) puff(s, WATER, 0.22, 0.9 + speed * 0.03, 0.6, 0.11, 0.55);
           }
-        } else if (slip > 2.4) {
+        } else if (slip > 2.4 && w.surface !== 'deck') { // painted boards give off no smoke
           m.dust += dt * (slip - 2) * 7;
           while (m.dust >= 1) { m.dust -= 1; puff(s, SMOKE, 0.18, 1.2, 1.1, clamp(0.05 + slip * 0.025, 0, 0.28), 0.3); }
         }

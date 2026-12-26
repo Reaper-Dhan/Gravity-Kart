@@ -2,7 +2,7 @@ import { h } from '../dom.js';
 import { settings } from '../settings.js';
 
 const ITEMS = [
-  ['tracks', 'Race solo', 'Four courses, up to seven bots'],
+  ['tracks', 'Race solo', 'Five courses, up to seven bots'],
   ['online', 'Race online', 'Quick race, public rooms or friends'],
   ['garage', 'Garage', 'Kart, paint and number'],
   ['settings', 'Settings', 'Graphics, sound and controls'],

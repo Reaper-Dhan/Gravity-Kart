@@ -29,7 +29,8 @@ for (const id of TRACK_IDS) {
   test(`${id}: no road runs into another part of itself`, () => {
     for (let i = 0; i < t.count; i += 4) for (let j = i + 60; j < t.count; j += 4) {
       const gap = Math.hypot(t.P[i * 3] - t.P[j * 3], t.P[i * 3 + 2] - t.P[j * 3 + 2]);
-      assert.ok(gap > (t.width[i] + t.width[j]) / 2 + 6, `${i} and ${j} are ${gap.toFixed(1)} m apart`);
+      if (t.def.stilts && Math.abs(t.P[i * 3 + 1] - t.P[j * 3 + 1]) > 3.4) continue; // a deck may pass over itself
+      assert.ok(gap > (t.width[i] + t.width[j]) / 2 + (t.def.stilts ? 3 : 6), `${i} and ${j} are ${gap.toFixed(1)} m apart`);
     }
   });
 }

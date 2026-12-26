@@ -12,7 +12,7 @@ export function createAmbient({ world, soft, hot }) {
     for (let i = 0; i < n * 4; i++) at[i] = roll();
     return { n, at, size };
   }
-  const motes = cloud({ alpine: 110, mesa: 60, town: 0, ember: 130 }[id] ?? 60, 22);
+  const motes = cloud({ alpine: 110, skydeck: 90, mesa: 60, town: 0, ember: 130 }[id] ?? 60, 22);
   const mist = cloud(id === 'town' ? 14 : 0, 60);
   const wrap = (v, centre, size) => centre + ((((v - centre) % size) + size * 1.5) % size) - size / 2;
 
@@ -183,7 +183,7 @@ export function createAmbient({ world, soft, hot }) {
       if (!track) return;
       track.project(camera.position.x, camera.position.y, camera.position.z, hint, at);
       hint = at.s;
-      if (id === 'alpine') birds();
+      if (id === 'alpine' || id === 'skydeck') birds();
       else if (id === 'mesa') { tumbleweeds(dt); dustDevil(dt); }
       else if (id === 'town') moths(dt, camera);
     },

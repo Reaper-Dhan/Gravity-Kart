@@ -41,6 +41,7 @@ TEX = {
     'rusty_metal': ('rust_coarse_01', 1024, 1, 1, None),
 }
 SKY = {
+    'skydeck': 'rustig_koppie_puresky',
     'alpine': 'table_mountain_2_puresky',
     'mesa': 'kloppenheim_06_puresky',
     'town': 'kloppenheim_07_puresky',

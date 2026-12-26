@@ -16,7 +16,7 @@ export function racingLine(track) {
   for (let i = 0; i < n; i++) {
     const f = track.frame(i * STEP);
     frames.push(f);
-    max[i] = Math.max(0, f.half - 1.25);
+    max[i] = Math.max(0, f.half - (f.half < 3 ? 0.55 : 1.25)); // on a narrow deck every hand's breadth counts
   }
   // hold the middle over jumps: no steering in the air
   for (let i = 0; i < n; i++) {

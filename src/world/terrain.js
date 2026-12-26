@@ -62,12 +62,29 @@ const SURFACE = `
       t = mix(t, gkTilt(nrm1, u, px / gkScale.y, py / gkScale.y, relief), wAlt);
       rough = mix(rough, gkRough.y, wAlt);
     }
+#ifdef GK_WOODED
+    if (wTop > 0.005) {
+      // tree crowns seen from outside: one texture tile spans many trees, and a second, turned copy hides the repeats
+      const mat2 turn = mat2(0.8, 0.6, -0.6, 0.8);
+      vec2 u = p / gkScale.w, v = turn * u * 0.71 + 0.37;
+      vec2 ux = px / gkScale.w, uy = py / gkScale.w, vx = turn * ux * 0.71, vy = turn * uy * 0.71;
+      float pick = smoothstep(0.42, 0.58, n1.g);
+      vec3 leaf = mix(textureGrad(map3, u, ux, uy).rgb, textureGrad(map3, v, vx, vy).rgb, pick);
+      vec2 dome = mix(textureGrad(nrm3, u, ux, uy).xy * 2.0 - 1.0, (textureGrad(nrm3, v, vx, vy).xy * 2.0 - 1.0) * turn, pick);
+      leaf *= 1.0 - 0.6 * smoothstep(0.25, 0.8, length(dome)); // the gaps between crowns are dark
+      col = mix(col, leaf * tint3, wTop);
+      t = mix(t, vec2(0.0), wTop);
+      crag = mix(crag * 0.2, vec3(dome.x, 0.0, dome.y) * 1.3, wTop);
+      rough = mix(rough, gkRough.w, wTop);
+    }
+#else
     if (wTop > 0.005) {
       vec2 u = p / gkScale.w;
       col = mix(col, gkLayer(map3, u, px / gkScale.w, py / gkScale.w, far, avg3) * tint3, wTop);
       t = mix(t, gkTilt(nrm3, u, px / gkScale.w, py / gkScale.w, relief), wTop);
       rough = mix(rough, gkRough.w, wTop);
     }
+#endif
     nw = N + vec3(t.x, 0.0, t.y) * relief;
   }
   if (wRock > 0.005) {
@@ -142,6 +159,7 @@ export function terrainMaterial(materials, mood, noise, cone) {
   const m = new THREE.MeshStandardMaterial({ metalness: 0 });
   m.defines = { STANDARD: '' };
   if (G.strata) m.defines.GK_STRATA = '';
+  if (G.wooded) m.defines.GK_WOODED = '';
   if (cone) m.defines.GK_CONE = '';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);

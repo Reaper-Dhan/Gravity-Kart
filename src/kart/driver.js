@@ -78,7 +78,7 @@ export function createRig(info) {
     };
   });
 
-  const torso = new THREE.Quaternion(), tmp = new THREE.Quaternion(), rim = V(), tangent = V(), radial = V(), wristAt = V(), fist = V(), lap = V();
+  const torso = new THREE.Quaternion(), tmp = new THREE.Quaternion(), rim = V(), tangent = V(), radial = V(), wristAt = V(), fist = V(), lap = V(), tmpV = V();
   const wheelU = V(), wheelV = V(), wheelN = V(), pushFoot = V();
 
   /**
@@ -110,11 +110,12 @@ export function createRig(info) {
       set(s.clavicle, turn(tmp, -recline * 0.9, twist * 0.8 - s.sign * (0.16 - p.tuck * 0.05), roll + s.sign * p.cheer * 0.35));
 
       // hands: nine and three o'clock on the wheel, turning with it
-      const angle = (left ? 0.18 : Math.PI - 0.18) - p.steer * 0.9;
+      const angle = (left ? 0.18 : Math.PI - 0.18) + p.steer * (a.wheel.turn ?? 0.9);
       radial.copy(wheelU).multiplyScalar(Math.cos(angle)).addScaledVector(wheelV, Math.sin(angle));
       tangent.copy(wheelU).multiplyScalar(-Math.sin(angle)).addScaledVector(wheelV, Math.cos(angle)).multiplyScalar(s.sign);
       rim.fromArray(a.wheel.c).addScaledVector(radial, a.wheel.r);
       va.copy(wheelN).multiplyScalar(-1).addScaledVector(radial, -0.25);
+      if (a.wheel.bars) { tangent.copy(radial).negate(); va.copy(tmpV.crossVectors(wheelU, wheelN)).multiplyScalar(tmpV.z > 0 ? 1 : -1).addScaledVector(wheelN, -0.35); } // fists over the bar, knuckles forward
       vd.copy(va);
       aim(s.handQ, s.across, s.along, tangent, vd);
       wristAt.copy(rim).sub(vb.copy(s.grip).applyQuaternion(s.handQ));

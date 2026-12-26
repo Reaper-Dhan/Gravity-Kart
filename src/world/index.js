@@ -108,6 +108,8 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
   const timer = createGpuTimer(renderer);
   let post = null, size = { w: canvas.clientWidth || 1600, h: canvas.clientHeight || 900, dpr: 1 };
 
+  const toneOf = (tierOf) => (tierOf.post ? THREE.NoToneMapping : mood.toneMap === 'agx' ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping);
+
   function apply() {
     scaler.reset(q);
     sun.shadow.mapSize.set(q.shadowSize, q.shadowSize);
@@ -116,7 +118,7 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
     sun.shadow.map = null;
     post?.dispose();
     post = q.post ? createPost({ renderer, scene, camera, mood, quality: q, noise, time }) : null;
-    renderer.toneMapping = post ? THREE.NoToneMapping : mood.toneMap === 'agx' ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
+    renderer.toneMapping = toneOf(q);
     resize(size.w, size.h, size.dpr);
   }
 
@@ -195,13 +197,15 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
     use(auto ? guessed : next);
   }
 
-  function use(name) {
+  // Automatic changes happen in the middle of a race, where new shaders would stop the picture for seconds. So they keep
+  // whatever is part of the shaders: the number of lights, and the post chain, which then only grades the picture.
+  function use(name, racing = false) {
     if (name === tier) return;
     tier = name;
     const before = q;
-    q = QUALITY[tier];
+    q = racing && before.post && !QUALITY[tier].post ? { ...QUALITY[tier], post: true } : QUALITY[tier];
     world.quality = tier;
-    if (before.lights !== q.lights) {
+    if (before.lights !== q.lights && !racing) {
       lights.dispose();
       lights = createLights(scene, q.lights, lights.sources);
     }
@@ -217,8 +221,8 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
     const judging = auto && age > 4;
     slow = judging && scaler.scale <= q.minScale && scaler.frame > 1 / 45 ? slow + dt : 0;
     fast = judging && tier !== guessed && scaler.scale >= q.scale && scaler.frame < 1 / 55 ? fast + dt : 0;
-    if (slow > 4 && tier !== 'low') { slow = 0; use(TIERS[TIERS.indexOf(tier) - 1]); }
-    else if (fast > 6 && retries > 0) { fast = 0; retries--; use(TIERS[TIERS.indexOf(tier) + 1]); }
+    if (slow > 4 && tier !== 'low') { slow = 0; use(TIERS[TIERS.indexOf(tier) - 1], true); }
+    else if (fast > 6 && retries > 0) { fast = 0; retries--; use(TIERS[TIERS.indexOf(tier) + 1], true); }
     shaken.copy(camera.position);
     if (shake > 0) camera.position.set(shaken.x + (Math.random() - 0.5) * shake * 0.05, shaken.y + (Math.random() - 0.5) * shake * 0.05, shaken.z + (Math.random() - 0.5) * shake * 0.05);
     camera.updateMatrixWorld();

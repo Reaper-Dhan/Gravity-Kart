@@ -179,7 +179,7 @@ export function createKartModel({ kart = KARTS[0].id, paint = PAINTS[0].id, numb
     const chassis = bones[0];
     chassis.position.y = -anim.land * 0.028 + Math.sin(anim.time * 43) * anim.rough * 0.0025;
     chassis.rotation.set(clamp(-accel * 0.0022, -0.02, 0.025), 0, anim.lean * 0.018);
-    bones[1].quaternion.setFromAxisAngle(axis, -anim.steer * 0.9);
+    bones[1].quaternion.setFromAxisAngle(axis, -anim.steer * (info.wheel.turn ?? 0.9));
 
     for (let i = 0; i < 4; i++) {
       const wheel = state.wheels[i], arm = bones[2 + i * 3], hub = bones[3 + i * 3], spin = bones[4 + i * 3];
@@ -214,6 +214,10 @@ export function createKartModel({ kart = KARTS[0].id, paint = PAINTS[0].id, numb
     if (level === 2) bags.count = 0;
   }
 
+  // seen from the driver's own eyes: no helmet round the camera
+  const skull = rig.bones[assets.driver.info.bones.findIndex((b) => b.name === 'head')];
+  const headless = (on) => { skull.scale.setScalar(on ? 0.001 : 1); };
+
   // real: also light the road (only worth it for the player's own kart; adding a light recompiles shaders once)
   function headlights(on, real = false) {
     if (on && !lamps) { lamps = lampParts(info.lamps); bones[0].add(lamps.group); }
@@ -229,7 +233,7 @@ export function createKartModel({ kart = KARTS[0].id, paint = PAINTS[0].id, numb
   }
 
   return {
-    group, update, setDetail, headlights,
+    group, update, setDetail, headlights, headless,
     dispose() {
       for (const m of [detailMaterial, paintMaterial, driverMaterial, plateMaterial]) m.dispose();
       plateMap.dispose(); bags.dispose(); lamps?.dispose(); light?.dispose();
