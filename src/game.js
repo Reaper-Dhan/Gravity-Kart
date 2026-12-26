@@ -11,7 +11,7 @@ import { rank, pushGrade, PUSH_WINDOW } from './race/order.js';
 const STEP = 1 / 120;
 const MAX_STEPS = 12; // after a long stall the race skips ahead instead of locking up
 const HARD = 9; // m/s of impact that counts as the hardest knock
-const IDLE = { steer: 0, tuck: 0, brake: 0, slide: false, drop: false, reset: false, horn: false, look: false };
+const IDLE = { steer: 0, tuck: 0, brake: 0, slide: false, drop: false, horn: false, look: false };
 const DETAIL = { low: [3.5, 16], medium: [5, 24], high: [16, 60], ultra: [35, 110] }; // metres to which full and middle models are drawn
 
 /*
@@ -120,8 +120,7 @@ export function createRace(options) {
       env.others = r.others;
       env.pushGrade = r.grade;
       const events = stepKart(r.state, r.input, track, STEP, env);
-      if (r === me && r.input.drop) r.input = { ...r.input, drop: false, reset: false }; // edges last one step
-      else if (r === me && r.input.reset) r.input = { ...r.input, reset: false };
+      if (r === me && r.input.drop) r.input = { ...r.input, drop: false }; // edges last one step
       for (const e of events) handle(r, e);
       if (env.locked) continue;
       pickBags(r, now);
@@ -164,15 +163,17 @@ export function createRace(options) {
   }
 
   // ---- every frame -----------------------------------------------------------------------------
-  function frame(dt) {
-    const now = clock();
+  // late: ms since the screen's own beat. Everything is placed for the beat and not for the moment this code happens to
+  // run, which wanders by some ms: karts would cover uneven distances from picture to picture.
+  function frame(dt, late = 0) {
+    const now = Math.max(last ?? -Infinity, clock() - late);
     last ??= now;
     let gone = (now - last) / 1000;
     last = now;
     const buttons = me && !paused ? input.read() : IDLE;
     if (me) {
       const keep = me.input;
-      me.input = { ...buttons, drop: buttons.drop || (keep.drop && !me.state.finished), reset: buttons.reset || keep.reset };
+      me.input = { ...buttons, drop: buttons.drop || (keep.drop && !me.state.finished) };
       if (buttons.horn && !me.horn) audio.horn(me.id, me.view);
       me.horn = buttons.horn;
     }
@@ -242,7 +243,6 @@ export function createRace(options) {
     hud.progress = clamp((v.s - track.startS) / span, 0, 1);
     hud.bags = v.bags; hud.draft = v.draft; hud.tuck = v.tuck; hud.air = v.air; hud.slope = f.grade * 100;
     hud.wrongWay = forward < -0.3 && hud.speed > 1.5;
-    hud.stuck = hud.speed < 1 && t > 5000 && !me.state.finished;
     hud.visible = intro >= 1;
     ui.hud(hud);
     let k = 0;

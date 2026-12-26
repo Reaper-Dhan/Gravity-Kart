@@ -25,7 +25,7 @@ export function loading(ui, data) {
   };
   set(data?.progress);
   const keys = bus.kind === 'touch' ? null : h('p', { class: 'load-keys' },
-    [['tuck', 'Tuck'], ['brake', 'Brake'], ['slide', 'Slide'], ['drop', 'Throw bag'], ['reset', 'Reset']].map(([a, n]) => h('span', {}, h('kbd', {}, prompt(a, bus.kind, settings.keys)), n)));
+    [['tuck', 'Tuck'], ['brake', 'Brake'], ['slide', 'Slide'], ['drop', 'Throw bag']].map(([a, n]) => h('span', {}, h('kbd', {}, prompt(a, bus.kind, settings.keys)), n)));
   return {
     el: h('div', { class: 'screen loading' },
       h('div', { class: 'load-text' },

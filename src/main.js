@@ -241,7 +241,7 @@ function frame(now) {
   before = now;
   if (!world) return;
   if (showroom) showroom.frame(dt, now / 1000);
-  else race?.frame(dt);
+  else race?.frame(dt, Math.max(0, performance.now() - now));
   if (mode === 'solo' && ui.screen === 'results' && now - refreshed > 500) { refreshed = now; ui.results(race.rows()); } // bots still coming in
 }
 

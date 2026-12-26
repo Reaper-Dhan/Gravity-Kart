@@ -10,7 +10,7 @@ export { createBot } from './bot.js';
 export { MAX_BAGS };
 
 const road = {}, ahead = {}, under = {}, at = {};
-const NO_INPUT = { steer: 0, tuck: 0, brake: 0, slide: false, drop: false, reset: false };
+const NO_INPUT = { steer: 0, tuck: 0, brake: 0, slide: false, drop: false };
 
 export function createKart(track, slot) {
   const k = {
@@ -19,7 +19,7 @@ export function createKart(track, slot) {
     wheels: [0, 1, 2, 3].map(() => ({ y: 0, spin: 0, slip: 0, load: 0, contact: true, surface: 'asphalt' })),
     finished: false,
     // internal
-    h: REST_HEIGHT, tick: 0, pvx: 0, pvy: 0, pvz: 0, safeS: 0, lost: 0, stuck: 0, fallen: 0, flipped: 0, resetCool: 0, resetHeld: false,
+    h: REST_HEIGHT, tick: 0, pvx: 0, pvy: 0, pvz: 0, safeS: 0, lost: 0, stuck: 0, fallen: 0, flipped: 0,
     ghost: 0, wreck: 0, hazard: 0, hitCool: 0, bumpCool: 0, raceTime: 0, airborne: false, dropHeld: false, pushPhase: 0, events: [],
   };
   const g = track.gridSlot(slot);
@@ -107,11 +107,11 @@ export function stepKart(k, input = NO_INPUT, track, dt, env = {}) {
 
   if (input.drop && !k.dropHeld && k.bags > 0 && !wrecked) drop(k, events);
   k.dropHeld = !!input.drop;
-  rescue(k, track, road, input, dt, events);
+  rescue(k, track, road, dt, events);
   return events;
 }
 
-const TIMERS = ['resetCool', 'ghost', 'wreck', 'hazard', 'hitCool', 'bumpCool'];
+const TIMERS = ['ghost', 'wreck', 'hazard', 'hitCool', 'bumpCool'];
 
 // The light help that makes a keyboard kart fun: it holds its heading, rights itself and flies level.
 function assists(k, track, input, F, speed, dt, wrecked) {

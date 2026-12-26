@@ -68,7 +68,6 @@ export function createHud({ paints, announce }) {
 
   // centre messages
   const wrong = h('div', { class: 'notice wrong' }, 'Wrong way'), wrongShow = show(wrong);
-  const offText = live('span', ''), off = h('div', { class: 'notice off' }, offText), offShow = show(off);
   const finishPlace = live('span', 'finish-place'), finishTime = live('span', 'finish-time'), finishBest = live('span', 'finish-best', 'New personal best'), bestShow = show(finishBest);
   const banner = h('div', { class: 'finish' }, h('div', { class: 'chequer' }), h('div', { class: 'finish-body' }, h('strong', {}, 'Finish'), finishPlace, finishTime, finishBest)), finishShow = show(banner);
 
@@ -83,7 +82,7 @@ export function createHud({ paints, announce }) {
   const el = h('div', { class: 'gk-hud', hidden: true },
     h('div', { class: 'hud-pos' }, h('div', { class: 'plate pos' }, place, suffix, total), tower),
     strip, timing, speedo, gravity,
-    h('div', { class: 'hud-mid' }, lights, push, wrong, off, banner));
+    h('div', { class: 'hud-mid' }, lights, push, wrong, banner));
 
   const intro = flag(el, 'intro');
   let c = null, fieldW = 0, fieldH = 0, wasPlace = 0, wasWrong = false, lightTimer = 0, gradeSeen = null;
@@ -191,12 +190,10 @@ export function createHud({ paints, announce }) {
     wrongShow(isWrong);
     if (isWrong && !wasWrong) announce('Wrong way');
     wasWrong = isWrong;
-    offShow(!!d.stuck);
-    if (d.stuck) offText.put(`Stuck? ${bus.kind === 'touch' ? 'Tap Reset' : `Press ${prompt('reset', bus.kind, settings.keys)}`} to get back on the road`);
   }
 
   function reset() {
-    countdown(null); pushShow(false); wrongShow(false); offShow(false); finishShow(false); splitShow(false);
+    countdown(null); pushShow(false); wrongShow(false); finishShow(false); splitShow(false);
     wasPlace = 0; wasWrong = false; gradeSeen = null; check = 0; run = [];
     for (const r of rows) r.show(false);
     for (const d of dots) d.show(false);

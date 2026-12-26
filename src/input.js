@@ -9,9 +9,9 @@ const typing = (el) => el instanceof HTMLTextAreaElement || (el instanceof HTMLI
 const stick = (v) => { const a = Math.abs(v); return a < DEAD ? 0 : Math.sign(v) * Math.min(1, (a - DEAD) / (0.96 - DEAD)) ** 1.4; };
 
 export function createInput() {
-  const out = { steer: 0, tuck: 0, brake: 0, slide: false, drop: false, reset: false, horn: false, look: false };
+  const out = { steer: 0, tuck: 0, brake: 0, slide: false, drop: false, horn: false, look: false };
   const held = new Set(), listeners = [], offs = [];
-  let drop = false, reset = false, padIndex = null, frame = 0;
+  let drop = false, padIndex = null, frame = 0;
   const prev = new Array(17).fill(false);
   let moveDir = null, moveAt = 0;
 
@@ -20,11 +20,10 @@ export function createInput() {
   const down = (action) => settings.keys[action].some((c) => held.has(c));
   const press = (action) => { // one-shot actions
     if (action === 'drop') drop = true;
-    else if (action === 'reset') reset = true;
     else if (action === 'camera') bus.emit('camera');
   };
   const touch = createTouch(press);
-  const releaseAll = () => { held.clear(); touch.release(); drop = reset = false; };
+  const releaseAll = () => { held.clear(); touch.release(); drop = false; };
 
   listen(window, 'keydown', (e) => {
     bus.setKind('keyboard');
@@ -63,7 +62,7 @@ export function createInput() {
     return null;
   };
 
-  const RACE_BUTTONS = { 2: 'drop', 3: 'camera', 8: 'reset' };
+  const RACE_BUTTONS = { 2: 'drop', 3: 'camera' };
   function poll(now) {
     frame = requestAnimationFrame(poll);
     const p = pad();
@@ -108,8 +107,8 @@ export function createInput() {
       const idle = bus.menu || typing(document.activeElement);
       out.steer = idle ? 0 : steer; out.tuck = idle ? 0 : tuck; out.brake = idle ? 0 : brake;
       out.slide = !idle && slide; out.horn = !idle && horn; out.look = !idle && look;
-      out.drop = !idle && drop; out.reset = !idle && reset;
-      drop = reset = false;
+      out.drop = !idle && drop;
+      drop = false;
       return out;
     },
     // 'camera' | 'pause' | 'confirm' | 'move' (dir) | 'back'

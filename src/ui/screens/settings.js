@@ -44,7 +44,7 @@ export function settingsScreen(ui) {
     return [h('div', { class: 'bindings' }, rows),
       button('Reset keys', () => { stopCapture(); resetKeys(); ui.emit('settings', settings); draw('keys'); body.querySelector('.bind')?.focus(); }),
       choice('Touch steering', 'touchSteer', [['zones', 'Thumb pad'], ['tilt', 'Tilt']]),
-      h('p', { class: 'note' }, 'Gamepad: left stick steers, RT tuck, LT brake, A push, B slide, X throw, Y camera, LB look back, RB horn, View reset.')];
+      h('p', { class: 'note' }, 'Gamepad: left stick steers, RT tuck, LT brake, A push, B slide, X throw, Y camera, LB look back, RB horn.')];
   };
 
   const PAGE = {

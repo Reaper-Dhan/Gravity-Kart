@@ -36,7 +36,7 @@ export function createTouch(press) {
   released.push(steerEnd);
 
   const root = h('div', { class: 'gk-touch', hidden: true },
-    h('div', { class: 'touch-top' }, tap('Pause', 'pause', () => bus.emit('pause')), tap('Camera', 'camera', () => press('camera')), tap('Reset', 'reset', () => press('reset'))),
+    h('div', { class: 'touch-top' }, tap('Pause', 'pause', () => bus.emit('pause')), tap('Camera', 'camera', () => press('camera'))),
     pad,
     h('div', { class: 'touch-pedals' },
       tap('Bag', 'drop', () => press('drop')),

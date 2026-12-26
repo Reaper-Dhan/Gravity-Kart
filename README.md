@@ -36,7 +36,6 @@ Open the page from another device on your network to race against it.
 | Brake | S or down | Left trigger |
 | Slide the rear | Space | B |
 | Throw a sandbag | E or Shift | X |
-| Back on the road | R | View / Select |
 | Camera, look back, horn | C, B, H | Y, left bumper, right bumper |
 
 Press W as the lights go green for a good push start.

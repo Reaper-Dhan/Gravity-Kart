@@ -62,7 +62,7 @@ for (const id of TRACK_IDS) {
   test(`${id}: barriers hold against fuzzed driving`, () => {
     const track = getTrack(id), roll = rng(`fuzz-${id}`), f = {};
     const k = createKart(track, 0);
-    const input = { steer: 0, tuck: 0, brake: 0, slide: false, reset: false };
+    const input = { steer: 0, tuck: 0, brake: 0, slide: false };
     let worst = 0, inside = true;
     for (let n = 0; n < 120 * 150; n++) {
       if (n % 240 === 0) {

@@ -12,8 +12,8 @@ export function createBot(track, { skill = 0.7, seed = 1 } = {}) {
   const temper = { aggression: roll(), caution: roll(), neat: 0.55 + 0.45 * skill, phase: roll() * 100 };
   const nerve = 0.56 + 0.34 * skill - temper.caution * 0.04 * (1 - skill);
   const speeds = new Float32Array(line.n);
-  let bags = -1, off = 0, stuck = 0, last = null, dropWait = 4 + roll() * 10;
-  const out = { steer: 0, tuck: 0, brake: 0, slide: false, drop: false, reset: false, horn: false, look: false };
+  let bags = -1, off = 0, last = null, dropWait = 4 + roll() * 10;
+  const out = { steer: 0, tuck: 0, brake: 0, slide: false, drop: false, horn: false, look: false };
 
   function input(k, others, time) {
     const dt = last === null ? 0 : clamp(time - last, 0, 0.1);
@@ -63,9 +63,6 @@ export function createBot(track, { skill = 0.7, seed = 1 } = {}) {
     if (v < 4.5) { out.tuck = 1; out.brake = 0; }
     out.slide = skill > 0.5 && v > 10 && Math.abs(need) > 1.35 && Math.abs(slip) < 0.3;
 
-    stuck = v < 1 && time > 4 && !k.finished ? stuck + dt : 0;
-    out.reset = stuck > 2;
-
     out.drop = false;
     dropWait -= dt;
     if (k.bags > 0 && dropWait <= 0 && others) for (const o of others) {
@@ -73,7 +70,7 @@ export function createBot(track, { skill = 0.7, seed = 1 } = {}) {
       const behind = k.s - o.s;
       if (behind > 3 && behind < 14 && Math.abs(o.d - k.d) < 1.5 && temper.aggression > 0.45) { out.drop = true; dropWait = 8 + (1 - temper.aggression) * 12; break; }
     }
-    if (k.finished) { out.tuck = 0; out.brake = 0.8; out.slide = false; out.reset = false; }
+    if (k.finished) { out.tuck = 0; out.brake = 0.8; out.slide = false; }
     return out;
   }
 

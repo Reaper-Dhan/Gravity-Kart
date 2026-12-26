@@ -19,6 +19,7 @@ export function createCamera(camera, track, { reducedMotion = false, fov = 62 } 
   const focus = { x: 0, y: 0, z: 0, s: 0 }; // what the world should build detail and shadows around
   let mode = 'chase';
   let fresh = true, yaw = 0, yawRate = 0, turn = 0, slope = 0, dist = 4, accel = 0, speedWas = 0, lift = 0;
+  const head = { yaw: 0, yawRate: 0, pitch: 0, pitchRate: 0, above: 0 }; // the driver's, steadier than the kart
   let punch = 0, punchRate = 0, trauma = 0, time = 0, roll = 0, fovNow = fov, orbit = -1, station = null;
 
   function buildStations(t) {
@@ -120,12 +121,23 @@ export function createCamera(camera, track, { reducedMotion = false, fov = 62 } 
   }
 
   function onBoard(s, dt, view) {
-    pos.set(0, view.y, view.z).applyQuaternion(quat);
-    pos.x += s.x; pos.y += s.y + punch * 0.25; pos.z += s.z;
-    // the head stays steadier than the frame it sits on
-    if (fresh) { fwd.copy(F); up.copy(U); }
-    fwd.lerp(F, 1 - Math.exp(-14 * dt)).normalize();
-    up.lerp(U, 1 - Math.exp(-8 * dt)).normalize();
+    // The neck evens out what the kart does: turning and nodding are sprung, and small hops stay in the seat.
+    const faces = Math.atan2(F.x, F.z), nods = Math.asin(clamp(F.y, -1, 1));
+    track.frame(s.s, at);
+    const above = s.y - at.y;
+    if (fresh) { Object.assign(head, { yaw: faces, yawRate: 0, pitch: nods, pitchRate: 0, above }); up.copy(U); }
+    const step = Math.min(dt, 1 / 30);
+    if (step > 0) {
+      head.yawRate += (wrapAngle(faces - head.yaw) * 250 - head.yawRate * 32) * step;
+      head.yaw = wrapAngle(head.yaw + head.yawRate * step);
+      head.pitchRate += ((nods - head.pitch) * 80 - head.pitchRate * 18) * step;
+      head.pitch += head.pitchRate * step;
+    }
+    head.above = clamp(damp(head.above, above, 9, dt), above - 0.03, above + 0.03);
+    up.lerp(U, 1 - Math.exp(-7 * dt)).normalize();
+    const flat = Math.cos(head.pitch);
+    fwd.set(Math.sin(head.yaw) * flat, Math.sin(head.pitch), Math.cos(head.yaw) * flat);
+    pos.set(s.x, s.y + head.above - above + punch * 0.25, s.z).addScaledVector(up, view.y).addScaledVector(fwd, view.z);
     const a = turn * view.turn, c = Math.cos(a), k = Math.sin(a);
     target.set(fwd.x * c + fwd.z * k, fwd.y - (view.down ?? 0.56) / 8, fwd.z * c - fwd.x * k).multiplyScalar(8).add(pos);
   }
@@ -166,7 +178,7 @@ export function createCamera(camera, track, { reducedMotion = false, fov = 62 } 
     if (lively && !reducedMotion) {
       let rough = 0;
       for (const w of s.wheels) if (w.contact) rough += (SURFACES[w.surface] ?? SURFACES.asphalt).rough / 4;
-      buzz = rough * smooth(2, 27, speed) * 1.1 + smooth(22, 36, speed) * 0.004;
+      buzz = (rough * smooth(2, 27, speed) * 1.1 + smooth(22, 36, speed) * 0.004) * (ON_BOARD[mode] ? 0.3 : 1);
       rock = trauma * trauma;
       const n = (f, i) => noise2(time * f, i * 7.3, 3);
       camera.position.x += n(19, 1) * buzz + n(13, 4) * rock * 0.12;

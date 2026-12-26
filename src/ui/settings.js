@@ -10,11 +10,11 @@ const write = (key, value) => {
 
 export const ACTIONS = [
   ['tuck', 'Tuck / push off'], ['brake', 'Brake'], ['left', 'Steer left'], ['right', 'Steer right'], ['slide', 'Slide (rear brake)'],
-  ['drop', 'Throw sandbag'], ['reset', 'Back on the road'], ['camera', 'Change camera'], ['horn', 'Horn'], ['look', 'Look back'],
+  ['drop', 'Throw sandbag'], ['camera', 'Change camera'], ['horn', 'Horn'], ['look', 'Look back'],
 ];
 const KEYS = {
   tuck: ['KeyW', 'ArrowUp'], brake: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'], slide: ['Space'],
-  drop: ['KeyE', 'ShiftLeft', 'ShiftRight'], reset: ['KeyR'], camera: ['KeyC'], horn: ['KeyH'], look: ['KeyB'],
+  drop: ['KeyE', 'ShiftLeft', 'ShiftRight'], camera: ['KeyC'], horn: ['KeyH'], look: ['KeyB'],
 };
 const defaults = () => ({
   name: `Driver ${10 + Math.floor(Math.random() * 90)}`, kart: null, paint: null, number: 1 + Math.floor(Math.random() * 99),
@@ -29,6 +29,7 @@ export const settings = { ...defaults(), ...stored, keys: { ...structuredClone(K
 export const saveSettings = () => write('settings', settings);
 if (stored.name && !stored.firstPerson) settings.camera = 'helmet'; // the game was seen from behind the kart before
 settings.firstPerson = true;
+delete settings.keys.reset; // older versions had such a key
 settings.save = saveSettings; // functions are dropped by JSON
 saveSettings(); // keeps the random name and number for next time
 
