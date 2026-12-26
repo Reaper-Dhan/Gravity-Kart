@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="/">
+<title>Kart studio</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #111; font: 12px/1.4 system-ui, sans-serif; color: #ddd; }
+  canvas { display: block; }
+  #panel { position: fixed; top: 8px; left: 8px; display: grid; grid-template-columns: auto 160px; gap: 4px 8px; background: #000a; padding: 10px; border-radius: 6px; }
+  #stats { grid-column: 1 / -1; white-space: pre; }
+  .bare #panel { display: none; }
+</style>
+</head>
+<body>
+<div id="panel"><div id="stats"></div></div>
+<script type="module" src="dev/kart.js"></script>
+</body>
+</html>
