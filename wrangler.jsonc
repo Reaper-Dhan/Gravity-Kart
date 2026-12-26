@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "gravity-kart",
+  "main": "server/cloudflare.js",
+  "compatibility_date": "2026-06-18",
+  "workers_dev": true,
+  // the host itself belongs to the "games" Worker in ~/games-site
+  "routes": [{ "pattern": "games.r34p3r-dhan.in/gravity-kart*", "zone_name": "r34p3r-dhan.in" }],
+  // site/ is made by tools/headers.js: dist/ under site/gravity-kart/, plus site/_headers
+  "assets": { "directory": "./site", "binding": "ASSETS", "run_worker_first": ["/gravity-kart/ws", "/gravity-kart", "/"] },
+  "durable_objects": { "bindings": [{ "name": "PADDOCK", "class_name": "Paddock" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Paddock"] }],
+  "observability": { "enabled": true }
+}
