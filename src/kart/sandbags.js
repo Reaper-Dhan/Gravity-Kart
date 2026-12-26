@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { assets } from './assets.js';
 import { kartMaterial, paintUniforms } from './material.js';
 import { rng } from '../core/math.js';
-import { depthByKind } from '../core/casters.js';
+import { depthByKind, moving } from '../core/casters.js';
 
 const BURLAP = 14, LEATHER = 7, PLY = 5, PAINT = 0;
 let shared = null;
@@ -73,7 +73,7 @@ export function createSandbag() {
   const { geometry, material } = init();
   const mesh = new THREE.Mesh(geometry, material);
   mesh.castShadow = mesh.receiveShadow = true;
-  return mesh;
+  return moving(mesh);
 }
 
 const THROWN = 24;
@@ -128,7 +128,7 @@ export function createBagField(track) {
   for (const bag of track.bags) set(bag.id, true);
   resting.count = rings.count = 0;
   resting.castShadow = resting.receiveShadow = flying.castShadow = true;
-  depthByKind(resting); depthByKind(flying);
+  depthByKind(moving(resting)); depthByKind(moving(flying));
   flying.count = 0;
   flying.frustumCulled = false;
   group.add(resting, rings, flying);

@@ -1,6 +1,8 @@
 // Shared tools for scenery: road-side placement, clearance checks, merged geometry and materials.
 import { assetUrl } from '../../core/files.js';
 import * as THREE from 'three';
+import { still } from '../../core/casters.js';
+import { packStill } from '../../core/pack.js';
 
 export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const WHITE = [1, 1, 1];
@@ -217,12 +219,11 @@ export function createKit(ctx) {
       g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
       g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
       g.setIndex(b.idx);
-      g.computeBoundingSphere();
-      const mesh = new THREE.Mesh(g, b.material);
+      const mesh = packStill(new THREE.Mesh(g, b.material));
       mesh.name = 'dress';
       mesh.castShadow = b.shadow;
+      still(mesh);
       mesh.receiveShadow = true;
-      mesh.matrixAutoUpdate = false;
       owned.push(g);
       ctx.add(mesh, { cull: b.cull });
     }

@@ -37,10 +37,22 @@ export function installAtmosphere(mood) {
   C.fog_pars_fragment = `#ifdef USE_FOG\nuniform vec3 fogColor;\nuniform float fogDensity;\nvarying vec3 vFogRay;\n${hazeGLSL(mood)}\n#endif`;
   C.fog_fragment = '#ifdef USE_FOG\ngl_FragColor.rgb = gkHaze(gl_FragColor.rgb, vFogRay, fogDensity);\n#endif';
   // materials that define GK_SHADE have baked sun visibility in the variable gkShade
+  // The one directional light only carries the baked scenery shadows (still.js): the sun reads them, the light itself is skipped.
   C.lights_fragment_begin = original.lights_fragment_begin.replace(
     'getSunLightInfo( sunLight, directLight );',
-    'getSunLightInfo( sunLight, directLight );\n#ifdef GK_SHADE\ndirectLight.color *= gkShade;\n#endif',
-  );
+    `getSunLightInfo( sunLight, directLight );
+#ifdef GK_SHADE
+directLight.color *= gkShade;
+#endif
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+if ( receiveShadow ) {
+  DirectionalLightShadow still = directionalLightShadows[ 0 ];
+  vec2 rim = abs( vDirectionalShadowCoord[ 0 ].xy - 0.5 );
+  float edge = smoothstep( 0.5, 0.44, max( rim.x, rim.y ) );
+  if ( edge > 0.0 ) directLight.color *= mix( 1.0, getShadow( directionalShadowMap[ 0 ], still.shadowMapSize, still.shadowIntensity, still.shadowBias, still.shadowRadius, vDirectionalShadowCoord[ 0 ] ), edge );
+}
+#endif`,
+  ).replace('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )', '#if 0');
 }
 
 export function removeAtmosphere() {

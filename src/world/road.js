@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { EDGES, EDGE_OFFSET, SHOULDER } from '../core/track.js';
 import { clamp, smooth } from '../core/math.js';
+import { still } from '../core/casters.js';
 
 // tex = texture set, tile = metres per repeat
 const LOOKS = {
@@ -296,7 +297,7 @@ export function createRoad(ctx) {
     const flat = g.toNonIndexed();
     g.dispose();
     flat.computeVertexNormals();
-    add(flat, ctx.materials.get(q.surface === 'wood' ? 'wood_planks' : q.surface === 'deck' ? 'metal_plate' : 'concrete', { tint: q.surface === 'deck' ? 0xa8adb0 : 0x8a8580 }), ox, oy, oz).castShadow = true;
+    still(add(flat, ctx.materials.get(q.surface === 'wood' ? 'wood_planks' : q.surface === 'deck' ? 'metal_plate' : 'concrete', { tint: q.surface === 'deck' ? 0xa8adb0 : 0x8a8580 }), ox, oy, oz)).castShadow = true;
   }
 
   // underside of a bridge deck

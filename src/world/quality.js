@@ -2,13 +2,13 @@
 // view: metres to which scenery is drawn. Land and sky go on behind it.
 export const QUALITY = {
   low: { view: 180, post: false, scale: 0.85, minScale: 0.6, dpr: 1, msaa: 0, ao: false, blur: false, bloom: false, ssr: false,
-    shadowSize: 1024, shadowFar: 55, chunkQuads: 32, grass: 0, lights: 4, rain: 2500, anisotropy: 2 },
+    shadowSize: 1024, shadowFar: 55, stillSize: 2048, stillReach: 60, chunkQuads: 32, grass: 0, lights: 4, rain: 2500, anisotropy: 2 },
   medium: { view: 280, post: true, scale: 1, startScale: 0.75, minScale: 0.6, dpr: 1, msaa: 0, ao: false, blur: true, bloom: true, ssr: true,
-    shadowSize: 1024, shadowFar: 60, chunkQuads: 32, grass: 0.55, lights: 3, rain: 5000, anisotropy: 4 },
+    shadowSize: 1024, shadowFar: 60, stillSize: 3072, stillReach: 72, chunkQuads: 32, grass: 0.55, lights: 3, rain: 5000, anisotropy: 4 },
   high: { view: 600, post: true, scale: 1, minScale: 0.75, dpr: 1.5, msaa: 4, ao: true, blur: true, bloom: true, ssr: true,
-    shadowSize: 2048, shadowFar: 150, chunkQuads: 32, grass: 1, lights: 10, rain: 9000, anisotropy: 8 },
+    shadowSize: 2048, shadowFar: 150, stillSize: 4096, stillReach: 130, chunkQuads: 32, grass: 1, lights: 10, rain: 9000, anisotropy: 8 },
   ultra: { view: 1000, post: true, scale: 1, minScale: 0.85, dpr: 2, msaa: 4, ao: true, blur: true, bloom: true, ssr: true,
-    shadowSize: 3072, shadowFar: 240, chunkQuads: 64, grass: 1.5, lights: 14, rain: 14000, anisotropy: 16 },
+    shadowSize: 3072, shadowFar: 240, stillSize: 6144, stillReach: 200, chunkQuads: 64, grass: 1.5, lights: 14, rain: 14000, anisotropy: 16 },
 };
 
 // Lowers the render scale when frames miss the screen's beat and raises it again when there is room. What counts is how

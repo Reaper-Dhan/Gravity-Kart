@@ -308,7 +308,7 @@ export function createTerrain({ scene, track, mood, quality, materials, noise, o
       group.add(mesh);
       d.parts = null;
     })));
-    return { group, shade, seaY: ground.seaY, cone: ground.cone, centre: ground.centre, sunVisibility };
+    return { group, shade, heights, districts: pieces.map((p) => p.mesh), seaY: ground.seaY, cone: ground.cone, centre: ground.centre, sunVisibility };
   }
 
   return {

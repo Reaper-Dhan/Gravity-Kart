@@ -78,6 +78,10 @@ export function createArchitecture(kit, { night = false } = {}) {
   function house(m, w, depth, style, { detail = true } = {}) {
     const { floors, floorH = 2.9, wall, wallMat, trim } = style;
     const H = floors * floorH + 0.4, x0 = -w / 2;
+    if (depth > 2) {
+      const e = m.elements, mid = V(0, 0, -depth / 2).applyMatrix4(m);
+      kit.ctx.occlusion?.addHouse(mid.x, mid.z, Math.atan2(e[8], e[10]), w / 2, depth / 2, mid.y - 2, mid.y + H);
+    }
     const cols = Math.max(1, Math.floor((w - 0.5) / 2.3)), pitch = w / cols;
     const doorCol = Math.floor(r() * cols);
     for (let f = 0; f < floors; f++) {

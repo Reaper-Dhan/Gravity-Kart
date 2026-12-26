@@ -1,6 +1,12 @@
 // Shadow housekeeping that three.js leaves to us.
 import * as THREE from 'three';
 
+// Who casts into which map: scenery into one that is drawn now and then (world/still.js), what moves into the sun's own,
+// drawn every frame.
+export const STILL = 2, MOVING = 3;
+export const still = (mesh) => (mesh.layers.enable(STILL), mesh);
+export const moving = (mesh) => (mesh.layers.enable(MOVING), mesh);
+
 // Meshes that exist for their shadow alone. They are hidden while the picture is gathered and drawn, so they cost
 // nothing there, and shown for the shadow pass. `mesh.userData.casts` says whether the mesh takes part at all.
 const only = new Set();

@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { EDGE_OFFSET } from '../core/track.js';
 import { rng } from '../core/math.js';
+import { still } from '../core/casters.js';
+import { packStill } from '../core/pack.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const PIECE = 72, CELL = PIECE * 2; // stretches of rail, and how much of the road shares one draw
@@ -67,15 +69,15 @@ export function createEdges({ scene, track, mood, materials, sunVisibility }) {
   const pieces = [];
   function build() {
     for (const { cell, material, list } of parts.values()) {
-      const g = mergeGeometries(list.map((x) => (x.index ? x.toNonIndexed() : x))), o = originOf(cell);
+      const g = mergeGeometries(list.map((x) => (x.index ? x : x.setIndex([...Array(x.attributes.position.count).keys()])))), o = originOf(cell);
       for (const x of list) x.dispose();
-      g.computeBoundingSphere();
       const out = new THREE.Mesh(g, material);
       out.position.set(o.x, o.y, o.z);
       out.updateMatrix();
-      out.matrixAutoUpdate = false;
+      packStill(out);
       out.castShadow = material !== red && material !== white && material !== strap;
       out.receiveShadow = true;
+      still(out);
       group.add(out);
       pieces.push({ mesh: out, far: out.castShadow ? 420 : SMALL });
       keep(g);

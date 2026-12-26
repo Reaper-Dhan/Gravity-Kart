@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { pack } from '../core/pack.js';
 import { assetBlob, assetUrl } from '../core/files.js';
 import { KARTS } from './catalog.js';
 
@@ -127,6 +128,7 @@ export function loadKarts() {
   pending ??= (async () => {
     const [tex, driver] = await Promise.all([textures(), model('driver'), ...KARTS.map((k) => kart(k.id))]);
     for (const k of assets.karts.values()) board(k, driver);
+    for (const k of assets.karts.values()) for (const g of [k.plate, k.rider, ...k.lods.flatMap((l) => [l.detail, l.paint, l.whole, l.shadow])]) if (g) pack(g, 'half');
     assets.textures = tex;
     assets.driver = driver;
   })().catch((e) => { pending = null; throw e; });

@@ -1,13 +1,14 @@
 // Many copies of a few models with per-copy level of detail: one instanced draw per level and part.
 import * as THREE from 'three';
-import { shadowOnly, forgetCaster, depthByKind } from '../../core/casters.js';
+import { pack } from '../../core/pack.js';
+import { shadowOnly, forgetCaster, depthByKind, still } from '../../core/casters.js';
 
 const CELL = 48, STEP = 6;
 const TURN = 0.17, MARGIN = 0.26; // radians: how far the camera turns before a refill, and how much more than the picture is kept
 const ahead = new THREE.Vector3();
 
-// A shadow never needs the detail that is drawn, so a level casts with stand-in parts (`shadow`, else the
-// next level's) through meshes of its own that only the shadow pass draws.
+// A shadow never needs the detail that is drawn, so the copies cast with stand-in parts (the first level's `shadow`, else
+// the next level's) through meshes of their own, filled whenever the scenery's shadows are baked (world/still.js).
 // levels: [{ parts: [{ geometry, material }], far, castShadow, shadow }] nearest first; items: [{ x, y, z, yaw, scale, color?, tilt? }]
 export function scatter(kit, levels, items) {
   if (!items.length) return;
@@ -24,9 +25,21 @@ export function scatter(kit, levels, items) {
     cells.get(key).list.push(i);
   });
 
+  // each cell is one thing that a hill or a house may hide
+  let tall = 0;
+  for (const { geometry } of levels[0].parts) { geometry.computeBoundingBox(); tall = Math.max(tall, geometry.boundingBox.max.y, -geometry.boundingBox.min.x, geometry.boundingBox.max.x); }
+  for (const cell of cells.values()) {
+    let top = -Infinity;
+    for (const i of cell.list) top = Math.max(top, items[i].y + tall * Math.max(items[i].scale ?? 1, items[i].scaleY ?? 0));
+    const r = CELL / 2 + 2;
+    cell.sight = kit.ctx.occlusion?.add({ minX: cell.x - r, maxX: cell.x + r, minZ: cell.z - r, maxZ: cell.z + r, maxY: top });
+  }
+
+  for (const level of levels) for (const { geometry } of [...level.parts, ...(level.shadow ?? [])]) pack(geometry, 'half');
+
   const root = new THREE.Group();
   let near = 0;
-  const pools = levels.map((level, li) => {
+  const pools = levels.map((level) => {
     const far = level.far, from = near;
     near = far;
     const meshes = level.parts.map(({ geometry, material }) => {
@@ -41,24 +54,36 @@ export function scatter(kit, levels, items) {
       root.add(mesh);
       return mesh;
     });
-    const pool = { from, far, meshes, casters: [], count: 0 };
-    for (const { geometry, material } of level.castShadow ? level.shadow ?? levels[li + 1]?.parts ?? level.parts : []) {
-      const mesh = kit.own(new THREE.InstancedMesh(geometry, material, items.length));
+    return { from, far, meshes, count: 0 };
+  });
+  const casters = [];
+  if (levels[0].castShadow) {
+    const matrices = new THREE.InstancedBufferAttribute(new Float32Array(items.length * 16), 16);
+    for (const { geometry, material } of levels[0].shadow ?? levels[1]?.parts ?? levels[0].parts) {
+      const mesh = kit.own(new THREE.InstancedMesh(geometry, material, 0));
       kit.own(geometry);
-      mesh.instanceMatrix = meshes[0].instanceMatrix;
+      mesh.instanceMatrix = matrices;
       mesh.name = 'dress-copies';
       mesh.frustumCulled = false;
-      shadowOnly(depthByKind(mesh));
+      shadowOnly(depthByKind(still(mesh)));
       mesh.addEventListener('dispose', () => forgetCaster(mesh));
       root.add(mesh);
-      pool.casters.push(mesh);
+      casters.push(mesh);
     }
-    return pool;
-  });
+    kit.ctx.onBake((mid, reach) => {
+      let n = 0;
+      for (const cell of cells.values()) {
+        if (Math.hypot(cell.x - mid.x, cell.z - mid.z) > reach + CELL) continue;
+        for (const i of cell.list) matrices.array.set(data.subarray(i * 16, i * 16 + 16), 16 * n++);
+      }
+      matrices.clearUpdateRanges(); matrices.addUpdateRange(0, n * 16);
+      matrices.needsUpdate = true;
+      for (const mesh of casters) { mesh.count = n; mesh.userData.casts = n > 0; }
+    });
+  }
   kit.ctx.add(root, { cull: null });
 
-  // Copies whose shadows may fall into the picture stay even when they stand behind the camera.
-  const around = levels[0].castShadow ? Math.min(levels[0].far, 45) : 0, R = CELL * 0.75;
+  const R = CELL * 0.75;
   const view = kit.ctx.view;
   let lx = Infinity, lz = Infinity, cx = Infinity, cz = Infinity, heading = 0, limit = 0;
   function fill(focus, camera) {
@@ -74,8 +99,8 @@ export function scatter(kit, levels, items) {
     for (const pool of pools) pool.count = 0;
     for (const cell of cells.values()) {
       const away = Math.hypot(cell.x - focus.x, cell.z - focus.z) - R;
-      if (away > reach) continue;
-      if (wide && away > around) {
+      if (away > reach || cell.sight?.hidden) continue;
+      if (wide && away > 0) {
         const dx = cell.x - cx, dz = cell.z - cz, deep = dx * fx + dz * fz;
         if (deep < -R || Math.abs(dx * fz - dz * fx) > (deep + R) * wide + R) continue;
       }
@@ -92,7 +117,6 @@ export function scatter(kit, levels, items) {
         }
       }
     }
-    for (const pool of pools) for (const mesh of pool.casters) { mesh.count = pool.count; mesh.userData.casts = pool.count > 0; }
     for (const pool of pools) for (const mesh of pool.meshes) {
       mesh.count = pool.count;
       mesh.visible = pool.count > 0;

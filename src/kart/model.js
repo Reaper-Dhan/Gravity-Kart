@@ -7,7 +7,7 @@ import { createRig } from './driver.js';
 import { sandbagAssets } from './sandbags.js';
 import { KARTS, PAINTS } from './catalog.js';
 import { clamp, damp, hash } from '../core/math.js';
-import { shadowOnly, forgetCaster, depthByKind } from '../core/casters.js';
+import { shadowOnly, forgetCaster, depthByKind, moving } from '../core/casters.js';
 
 const STEER_LOCK = 0.38;
 const BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 0.1, 0), 1.8);
@@ -113,7 +113,7 @@ export function createKartModel({ kart = KARTS[0].id, paint = PAINTS[0].id, numb
   const driver = skinned(data.rider, driverMaterial);
 
   // Shadows come from a copy one step coarser, drawn into the shadow map only: the full karts would cost a million triangles there.
-  const caster = shadowOnly(depthByKind(skinned(data.lods[1].shadow, shadowMaterial)));
+  const caster = shadowOnly(depthByKind(moving(skinned(data.lods[1].shadow, shadowMaterial))));
   caster.receiveShadow = false;
 
   const plateMap = plateTexture(look, number, name);
@@ -128,7 +128,7 @@ export function createKartModel({ kart = KARTS[0].id, paint = PAINTS[0].id, numb
   }
   bags.count = 0;
   bags.castShadow = bags.receiveShadow = true;
-  depthByKind(bags);
+  depthByKind(moving(bags));
   bags.boundingSphere = BOUNDS.clone();
   bones[0].add(bags);
 

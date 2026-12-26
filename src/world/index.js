@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { rng, clamp, damp } from '../core/math.js';
-import { drawCasters } from '../core/casters.js';
+import { drawCasters, MOVING } from '../core/casters.js';
+import { createStill } from './still.js';
 import { MOODS } from './moods.js';
 import { QUALITY, createScaler } from './quality.js';
 import { createMaterials, noiseTexture } from './assets.js';
@@ -18,6 +19,7 @@ import { createWeather } from './weather.js';
 import { createLights } from './lights.js';
 import { createProps } from './props.js';
 import { createShade } from './shade.js';
+import { createOcclusion } from './occlusion.js';
 import { createPost } from './post.js';
 import { createGpuTimer } from './gpuTimer.js';
 
@@ -63,7 +65,9 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
   sun.shadow.bias = -0.0002;
   sun.shadow.normalBias = 0.035;
   sun.shadow.camera.near = 0.5;
+  sun.shadow.camera.layers.set(MOVING);
   scene.add(sun);
+  const still = mood.sun.moon ? null : createStill(scene, sun.position); // moonlight is too weak for scenery shadows
   let fill = null;
   if (mood.sun.moon) scene.add((fill = new THREE.HemisphereLight(0x5a6c96, 0x2a2018, 0.7)));
 
@@ -95,6 +99,8 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
   const reach = mood.view ?? 1, view = { far: q.view * reach }; // changes with the quality
   const ctx = { scene, track, mood, quality: q, materials, noise, time, sunVisibility: land.sunVisibility };
   const shade = createShade(land.shade);
+  const occlusion = createOcclusion({ field: land.shade, heights: land.heights, track }), ahead = new THREE.Vector3();
+  for (const mesh of land.districts) occlusion.mesh(mesh, true);
   const road = createRoad(ctx);
   const edges = createEdges(ctx);
   const grass = createGrass(ctx);
@@ -107,7 +113,8 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
   const smoke = createSmoke({ scene, cone: land.cone, noise, time });
   const weather = () => createWeather({ scene, track, mood, quality: q, time });
   let falling = weather();
-  const props = createProps(scene);
+  const props = createProps(scene, occlusion);
+  for (const part of [road, edges, grass]) for (const mesh of part.group?.children ?? []) occlusion.mesh(mesh);
   const updates = [];
 
   const scaler = createScaler();
@@ -122,6 +129,7 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
     sun.shadow.camera.far = q.shadowFar;
     sun.shadow.map?.dispose();
     sun.shadow.map = null;
+    still?.resize(q);
     post?.dispose();
     post = q.post ? createPost({ renderer, scene, camera, mood, quality: q, noise, time }) : null;
     renderer.toneMapping = toneOf(q);
@@ -161,9 +169,9 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
   if (dress) {
     try {
       kit = await dress({
-        track, scene, renderer, materials, sun, view, rng: rng(`${track.id}-dress`), quality: { ...q, name: tier },
+        track, scene, renderer, materials, sun, view, occlusion, rng: rng(`${track.id}-dress`), quality: { ...q, name: tier },
         add: props.add, instanced: props.instanced, light,
-        onUpdate: (fn) => updates.push(fn),
+        onUpdate: (fn) => updates.push(fn), onBake: (fn) => still?.onBake(fn),
         progress: (p) => { progress('dress', p); precompile(); },
         water: { y: water.y },
         landHeight: terrain.height,
@@ -173,6 +181,7 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
     }
   }
   progress('dress', 1);
+  still?.refresh();
   await materials.ready();
   // upload a few at a time so the page keeps painting
   const textures = materials.list().filter((t) => t.image);
@@ -197,7 +206,9 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
     grass.update(t, focus);
     falling.update(dt, focus);
     lights.update(dt, camera, focus);
+    occlusion.update(camera, camera.getWorldDirection(ahead), view.far * 1.3);
     for (const fn of updates) fn(dt, t, focus, camera);
+    still?.update(focus, camera);
   }
 
   function setQuality(next) {
@@ -244,7 +255,7 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
   }
 
   const world = {
-    renderer, scene, camera, sun, track, quality: tier,
+    renderer, scene, camera, sun, still, occlusion, track, quality: tier,
     update, render, resize, setQuality,
     stats: () => ({
       fps: Math.round(1 / scaler.frame), frameMs: +(scaler.frame * 1000).toFixed(2), gpuMs: +timer.ms.toFixed(2),
@@ -273,6 +284,7 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
       noise.dispose();
       shade.dispose();
       sun.dispose();
+      still?.dispose();
       fill?.dispose();
       // whatever the dress modules added
       scene.traverse((o) => {

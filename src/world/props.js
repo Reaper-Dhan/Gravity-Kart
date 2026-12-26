@@ -1,10 +1,10 @@
 // Scenery handed in by the dress modules: distance culling and cell-wise instancing.
 import * as THREE from 'three';
-import { depthByKind } from '../core/casters.js';
+import { depthByKind, still } from '../core/casters.js';
 
 const CELL = 64;
 
-export function createProps(scene) {
+export function createProps(scene, occlusion) {
   const items = [], owned = [];
   const sphere = new THREE.Sphere(), box = new THREE.Box3();
 
@@ -12,6 +12,7 @@ export function createProps(scene) {
     scene.add(object);
     if (cull === null) return object;
     object.updateMatrixWorld(true);
+    if (object.isMesh) occlusion?.mesh(object);
     box.setFromObject(object);
     if (box.isEmpty()) return object;
     box.getBoundingSphere(sphere);
@@ -40,8 +41,11 @@ export function createProps(scene) {
       });
       mesh.castShadow = castShadow;
       mesh.receiveShadow = true;
-      depthByKind(mesh);
+      depthByKind(still(mesh));
       mesh.computeBoundingSphere();
+      mesh.computeBoundingBox();
+      const b = mesh.boundingBox;
+      occlusion?.add({ minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z, maxY: b.max.y }, (on) => (on ? mesh.layers.enable(0) : mesh.layers.disable(0)));
       const c = mesh.boundingSphere.center;
       items.push({ object: mesh, x: c.x, y: c.y, z: c.z, near, far, radius: 0 });
       owned.push(mesh);
