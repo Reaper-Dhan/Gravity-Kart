@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node server/dev.js",
     "build": "vite build",
+    "deploy": "npm run build && node tools/headers.js && wrangler deploy",
     "start": "node server/index.js",
     "test": "node --test \"test/**/*.test.js\""
   },

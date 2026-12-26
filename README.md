@@ -2,6 +2,8 @@
 
 Online downhill racing in the browser. The karts have no engine: gravity does the work, and you do the rest.
 
+Play it at https://games.r34p3r-dhan.in/gravity-kart/
+
 | | |
 |---|---|
 | ![Kaltenpass](docs/alpine.jpg) | ![Dry Creek Mesa](docs/mesa.jpg) |
@@ -45,6 +47,7 @@ Press W as the lights go green for a good push start.
 - `src/world` draws land, road, sky, weather and post-processing. `src/world/dress` builds the scenery of each course.
 - `src/kart` is the karts and drivers, modelled by the Blender scripts in `tools/kart`.
 - `src/fx`, `src/audio`, `src/ui` are particles and cameras, sound, and menus.
+- `tools/packs.js` joins the assets into a few packs at build time, so opening the game takes under 20 requests. List a new asset there, or it loads as a file of its own.
 - `src/net` and `server` are online play. Each player simulates their own kart; the server owns rooms, the clock, sandbags and results, and refuses impossible movement. It runs on Node or as a Cloudflare Worker with a Durable Object.
 
 ## Credits
