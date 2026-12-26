@@ -3,7 +3,7 @@
 export const QUALITY = {
   low: { view: 180, post: false, scale: 0.85, minScale: 0.6, dpr: 1, msaa: 0, ao: false, blur: false, bloom: false, ssr: false,
     shadowSize: 1024, shadowFar: 55, chunkQuads: 32, grass: 0, lights: 4, rain: 2500, anisotropy: 2 },
-  medium: { view: 280, post: true, scale: 1, startScale: 0.85, minScale: 0.6, dpr: 1, msaa: 0, ao: false, blur: true, bloom: true, ssr: true,
+  medium: { view: 280, post: true, scale: 1, startScale: 0.75, minScale: 0.6, dpr: 1, msaa: 0, ao: false, blur: true, bloom: true, ssr: true,
     shadowSize: 1024, shadowFar: 60, chunkQuads: 32, grass: 0.55, lights: 3, rain: 5000, anisotropy: 4 },
   high: { view: 600, post: true, scale: 1, minScale: 0.75, dpr: 1.5, msaa: 4, ao: true, blur: true, bloom: true, ssr: true,
     shadowSize: 2048, shadowFar: 150, chunkQuads: 32, grass: 1, lights: 10, rain: 9000, anisotropy: 8 },
@@ -35,11 +35,11 @@ export function createScaler() {
       const share = late / frames;
       fresh();
       let next = scale;
-      if (share > 0.06 && (!gpuMs || gpuMs > 4)) { // under 4 ms fewer pixels would not help
+      if (share > 0.03 && (!gpuMs || gpuMs > 4)) { // under 4 ms fewer pixels would not help
         next = Math.max(q.minScale, scale - (share > 0.25 ? 0.1 : 0.05));
         if (raised < 6) patience = Math.min(60, patience * 2); // the last step up was one too many
         calm = 0;
-      } else if (share < 0.02 && (calm += WINDOW) > patience) {
+      } else if (share < 0.01 && (calm += WINDOW) > patience) {
         next = Math.min(q.scale, scale + 0.05);
         calm = raised = 0;
       }

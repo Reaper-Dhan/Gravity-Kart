@@ -9,7 +9,7 @@ const typing = (el) => el instanceof HTMLTextAreaElement || (el instanceof HTMLI
 const stick = (v) => { const a = Math.abs(v); return a < DEAD ? 0 : Math.sign(v) * Math.min(1, (a - DEAD) / (0.96 - DEAD)) ** 1.4; };
 
 export function createInput() {
-  const out = { steer: 0, tuck: 0, brake: 0, slide: false, drop: false, horn: false, look: false };
+  const out = { steer: 0, tuck: 0, brake: 0, slide: false, drop: false, horn: false, look: false, keys: false };
   const held = new Set(), listeners = [], offs = [];
   let drop = false, padIndex = null, frame = 0;
   const prev = new Array(17).fill(false);
@@ -105,6 +105,7 @@ export function createInput() {
       if (Math.abs(t.steer) > Math.abs(steer)) steer = t.steer;
       tuck = Math.max(tuck, t.tuck); brake = Math.max(brake, t.brake); slide ||= t.slide;
       const idle = bus.menu || typing(document.activeElement);
+      out.keys = bus.kind === 'keyboard'; // steered by keys and not by a stick or a thumb
       out.steer = idle ? 0 : steer; out.tuck = idle ? 0 : tuck; out.brake = idle ? 0 : brake;
       out.slide = !idle && slide; out.horn = !idle && horn; out.look = !idle && look;
       out.drop = !idle && drop;

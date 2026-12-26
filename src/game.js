@@ -115,7 +115,7 @@ export function createRace(options) {
     for (const r of racers) {
       if (!simulated(r)) continue;
       copyState(r.state, r.prev);
-      if (r === me && !r.state.finished && !options.autopilot) r.input = env.locked ? { ...IDLE, steer: r.input.steer, horn: r.input.horn } : r.input;
+      if (r === me && !r.state.finished && !options.autopilot) r.input = env.locked ? { ...IDLE, steer: r.input.steer, keys: r.input.keys, horn: r.input.horn } : r.input;
       else r.input = r.bot.input(r.state, r.others, t);
       env.others = r.others;
       env.pushGrade = r.grade;
@@ -138,6 +138,10 @@ export function createRace(options) {
 
   function handle(r, e) {
     if (e.type === 'drop') throwBag(r, e);
+    if (e.type === 'reset') { // put back on the road: a cut, not a very fast flight there
+      copyState(r.state, r.prev);
+      if (r === me) camera.snap(r.state);
+    }
     fx.event(r.id, r.view, e);
     audio.event(r.id, r.view, e);
     if (r !== me) return;

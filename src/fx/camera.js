@@ -18,7 +18,7 @@ export function createCamera(camera, track, { reducedMotion = false, fov = 62 } 
   const stations = buildStations(track);
   const focus = { x: 0, y: 0, z: 0, s: 0 }; // what the world should build detail and shadows around
   let mode = 'chase';
-  let fresh = true, yaw = 0, yawRate = 0, turn = 0, slope = 0, dist = 4, accel = 0, speedWas = 0, lift = 0;
+  let fresh = true, yaw = 0, yawRate = 0, turn = 0, turnRate = 0, slope = 0, dist = 4, accel = 0, speedWas = 0, lift = 0;
   const head = { yaw: 0, yawRate: 0, pitch: 0, pitchRate: 0, above: 0 }; // the driver's, steadier than the kart
   let punch = 0, punchRate = 0, trauma = 0, time = 0, roll = 0, fovNow = fov, orbit = -1, station = null;
 
@@ -104,7 +104,9 @@ export function createCamera(camera, track, { reducedMotion = false, fov = 62 } 
     track.frame(s.s + 7 + speed * 0.55, ahead);
     const off = wrapAngle(Math.atan2(ahead.x - s.x, ahead.z - s.z) - yaw);
     const into = Math.abs(off) < 1.7 ? clamp(off, -0.6, 0.6) * 0.55 : 0;
-    turn = fresh ? into : damp(turn, into, 3.5, dt);
+    if (fresh) { turn = into; turnRate = 0; }
+    turnRate += ((into - turn) * 30 - turnRate * 11) * step; // eases in and out
+    turn += turnRate * step;
     track.frame(s.s + 2, road);
     const downhill = Math.atan(road.grade);
     slope = fresh ? downhill : damp(slope, downhill, 4, dt);
@@ -128,9 +130,9 @@ export function createCamera(camera, track, { reducedMotion = false, fov = 62 } 
     if (fresh) { Object.assign(head, { yaw: faces, yawRate: 0, pitch: nods, pitchRate: 0, above }); up.copy(U); }
     const step = Math.min(dt, 1 / 30);
     if (step > 0) {
-      head.yawRate += (wrapAngle(faces - head.yaw) * 250 - head.yawRate * 32) * step;
+      head.yawRate += (wrapAngle(faces - head.yaw) * 110 - head.yawRate * 21) * step;
       head.yaw = wrapAngle(head.yaw + head.yawRate * step);
-      head.pitchRate += ((nods - head.pitch) * 80 - head.pitchRate * 18) * step;
+      head.pitchRate += ((nods - head.pitch) * 50 - head.pitchRate * 14) * step;
       head.pitch += head.pitchRate * step;
     }
     head.above = clamp(damp(head.above, above, 9, dt), above - 0.03, above + 0.03);
@@ -178,7 +180,7 @@ export function createCamera(camera, track, { reducedMotion = false, fov = 62 } 
     if (lively && !reducedMotion) {
       let rough = 0;
       for (const w of s.wheels) if (w.contact) rough += (SURFACES[w.surface] ?? SURFACES.asphalt).rough / 4;
-      buzz = (rough * smooth(2, 27, speed) * 1.1 + smooth(22, 36, speed) * 0.004) * (ON_BOARD[mode] ? 0.3 : 1);
+      buzz = (rough * smooth(2, 27, speed) * 1.1 + smooth(22, 36, speed) * 0.004) * (ON_BOARD[mode] ? 0 : 1); // through the driver's eyes it would only blur the road
       rock = trauma * trauma;
       const n = (f, i) => noise2(time * f, i * 7.3, 3);
       camera.position.x += n(19, 1) * buzz + n(13, 4) * rock * 0.12;

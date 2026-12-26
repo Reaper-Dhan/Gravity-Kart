@@ -19,7 +19,7 @@ export function createKart(track, slot) {
     wheels: [0, 1, 2, 3].map(() => ({ y: 0, spin: 0, slip: 0, load: 0, contact: true, surface: 'asphalt' })),
     finished: false,
     // internal
-    h: REST_HEIGHT, tick: 0, pvx: 0, pvy: 0, pvz: 0, safeS: 0, lost: 0, stuck: 0, fallen: 0, flipped: 0,
+    h: REST_HEIGHT, tick: 0, pvx: 0, pvy: 0, pvz: 0, safeS: 0, lost: 0, stuck: 0, fallen: 0, flipped: 0, steerRate: 0,
     ghost: 0, wreck: 0, hazard: 0, hitCool: 0, bumpCool: 0, raceTime: 0, airborne: false, dropHeld: false, pushPhase: 0, events: [],
   };
   const g = track.gridSlot(slot);
@@ -51,7 +51,12 @@ export function stepKart(k, input = NO_INPUT, track, dt, env = {}) {
   const wrecked = k.wreck > 0;
   const want = wrecked ? 0 : clamp(input.steer || 0, -1, 1);
   const quick = Math.abs(want) > Math.abs(k.steer) && want * k.steer >= 0 ? 3.2 : 6.5;
-  k.steer += clamp(want - k.steer, -quick * dt, quick * dt);
+  if (input.keys) {
+    // A key is all or nothing: the hands get up to speed and slow down again, so a press starts and ends without a jerk.
+    const pace = clamp((want - k.steer) * 25, -quick, quick), haste = 160 * dt;
+    k.steerRate += clamp(pace - k.steerRate, -haste, haste);
+    k.steer = clamp(k.steer + k.steerRate * dt, -1, 1);
+  } else k.steer += clamp(want - k.steer, -quick * dt, quick * dt);
   const runout = k.finished ? 0.75 : 0;
   const brake = Math.max(runout, clamp(input.brake || 0, 0, 1));
   k.brake += clamp(brake - k.brake, -dt * 8, dt * 6);

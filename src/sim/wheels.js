@@ -34,7 +34,7 @@ export function wheels(k, track, input, dt, road) {
       track.ground(x, y, z, s, g);
       const facing = b.ux * g.nx + b.uy * g.ny + b.uz * g.nz;
       if (facing > 0.35) {
-        const rough = SURFACES[g.surface].rough * noise2(x * 1.7, z * 1.7, 5);
+        const rough = SURFACES[g.surface].rough * 0.6 * noise2(x * 1.7, z * 1.7, 5);
         c = ((g.y + rough - y) * g.ny) / facing;
       }
     }

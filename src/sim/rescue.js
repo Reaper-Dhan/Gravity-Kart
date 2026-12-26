@@ -11,7 +11,7 @@ export function place(k, track, s, d, speed) {
   setOrientation(k, f);
   k.vx = f.tx * speed; k.vy = f.ty * speed; k.vz = f.tz * speed;
   k.wx = k.wy = k.wz = 0;
-  k.s = s; k.d = d; k.h = REST_HEIGHT; k.speed = speed; k.steer = 0; k.air = 0; k.wreck = 0; k.hazard = 0;
+  k.s = s; k.d = d; k.h = REST_HEIGHT; k.speed = speed; k.steer = k.steerRate = 0; k.air = 0; k.wreck = 0; k.hazard = 0;
   k.lost = k.stuck = k.fallen = k.flipped = 0;
 }
 
