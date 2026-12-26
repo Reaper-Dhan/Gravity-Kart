@@ -169,10 +169,11 @@ export function createAudio({ context } = {}) {
       world.gain.setTargetAtTime(on ? 0 : 1, ctx.currentTime, 0.05);
       duck.gain.setTargetAtTime(on ? 0.45 : 1, ctx.currentTime, 0.2);
     },
-    kart(id, s, dt, isMe) {
+    // heard: false for a kart that others drown out
+    kart(id, s, dt, isMe, heard = true) {
       if (!s) { voices.get(id)?.dispose(); voices.delete(id); return; }
       if (paused) return;
-      const passed = voice(id).update(s, dt, ear, isMe);
+      const passed = voice(id).update(s, dt, ear, isMe, heard);
       if (passed && track) {
         const rx = s.x - ear.x, ry = s.y - ear.y, rz = s.z - ear.z, d = Math.max(1, Math.hypot(rx, ry, rz));
         synth.pass(passed, clamp((rx * ear.rx + ry * ear.ry + rz * ear.rz) / d, -1, 1), Math.min(1, 2.5 / d));

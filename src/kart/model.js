@@ -42,29 +42,27 @@ function plateTexture(paint, number, name) {
   return t;
 }
 
-// A lens and a soft cone per lamp; the cone's brightness fades along its length through vertex colours.
+// A lens and a soft cone per lamp, all in one draw; the cone's brightness fades along its length through vertex colours.
 function lampParts(positions) {
-  const group = new THREE.Group();
   const lens = new THREE.CircleGeometry(0.042, 20);
   const cone = new THREE.CylinderGeometry(0.04, 0.75, 5, 20, 6, true).rotateX(-Math.PI / 2).translate(0, 0, 2.5);
-  const colours = new Float32Array(cone.attributes.position.count * 3);
-  for (let i = 0; i < cone.attributes.position.count; i++) {
-    const k = Math.pow(1 - cone.attributes.position.getZ(i) / 5, 2.2);
-    colours.set([k, k * 0.92, k * 0.72], i * 3);
-  }
-  cone.setAttribute('color', new THREE.BufferAttribute(colours, 3));
-  const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 7.6, 5) });
-  // faded towards its silhouette so the cone reads as lit air and not as a solid shape
-  const beam = new THREE.ShaderMaterial({
+  const tint = (g, colour) => {
+    const p = g.attributes.position, colours = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) colours.set(colour(p.getZ(i)), i * 3);
+    g.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  };
+  tint(lens, () => [9, 7.6, 5]);
+  tint(cone, (z) => { const k = Math.pow(1 - z / 5, 2.2); return [k, k * 0.92, k * 0.72]; });
+  // the cone is faded towards its silhouette so it reads as lit air and not as a solid shape; the lens (brighter than 1) is not
+  const material = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'attribute vec3 color; varying vec3 vC, vN, vV; void main() { vC = color; vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.0); vV = -p.xyz; gl_Position = projectionMatrix * p; }',
-    fragmentShader: 'varying vec3 vC, vN, vV; void main() { float f = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(vC * f * f * f * 0.11, 1.0); }',
+    fragmentShader: 'varying vec3 vC, vN, vV; void main() { float f = abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(vC.r > 1.5 ? vC : vC * f * f * f * 0.11, 1.0); }',
   });
   const at = positions.map((p) => new THREE.Matrix4().makeRotationX(0.07).setPosition(p[0], p[1], p[2] + 0.004));
-  const lenses = mergeGeometries(at.map((m) => lens.clone().applyMatrix4(m))), cones = mergeGeometries(at.map((m) => cone.clone().applyMatrix4(m)));
+  const geometry = mergeGeometries(at.flatMap((m) => [lens, cone].map((g) => g.clone().applyMatrix4(m))));
   lens.dispose(); cone.dispose();
-  group.add(new THREE.Mesh(lenses, glow), new THREE.Mesh(cones, beam));
-  return { group, dispose() { lenses.dispose(); cones.dispose(); glow.dispose(); beam.dispose(); } };
+  return { group: new THREE.Mesh(geometry, material), dispose() { geometry.dispose(); material.dispose(); } };
 }
 
 const shadowMaterial = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); // shared by all karts
@@ -132,7 +130,7 @@ export function createKartModel({ kart = KARTS[0].id, paint = PAINTS[0].id, numb
   bags.boundingSphere = BOUNDS.clone();
   bones[0].add(bags);
 
-  let lamps = null, light = null, level = 0, lit = false, fresh = true;
+  let lamps = null, light = null, level = 0, plain = false, lit = false, fresh = true;
   const axis = new THREE.Vector3(...info.wheel.n).normalize();
   const tie = info.ties.map((t) => ({ from: new THREE.Vector3(...t.inner), to: new THREE.Vector3(...t.outer), rest: new THREE.Vector3(...t.outer).sub(new THREE.Vector3(...t.inner)).normalize() }));
   const va = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
@@ -198,13 +196,14 @@ export function createKartModel({ kart = KARTS[0].id, paint = PAINTS[0].id, numb
     bags.visible = bags.count > 0 || warm-- > 0; // drawn empty at first, so its shaders are ready before the first bag
   }
 
-  function setDetail(next) {
+  // lean: the shadow comes from the coarsest model
+  function setDetail(next, lean = false) {
     next = clamp(next | 0, 0, 2);
-    if (next === level) return;
-    level = next;
+    if (next === level && lean === plain) return;
+    level = next; plain = lean;
     detail.geometry = level ? data.lods[level].whole : data.lods[0].detail;
     painted.visible = driver.visible = plate.visible = level < 1;
-    caster.geometry = data.lods[Math.min(2, level + 1)].shadow;
+    caster.geometry = data.lods[lean ? 2 : Math.min(2, level + 1)].shadow;
     caster.userData.casts = level < 2; // far away the shadow is a few pixels
     bags.castShadow = level < 1;
     if (lamps) lamps.group.visible = lit && level < 2;

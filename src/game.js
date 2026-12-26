@@ -12,7 +12,8 @@ const STEP = 1 / 120;
 const MAX_STEPS = 12; // after a long stall the race skips ahead instead of locking up
 const HARD = 9; // m/s of impact that counts as the hardest knock
 const IDLE = { steer: 0, tuck: 0, brake: 0, slide: false, drop: false, horn: false, look: false };
-const DETAIL = { low: [3.5, 16], medium: [5, 24], high: [16, 60], ultra: [35, 110] }; // metres to which full and middle models are drawn
+const DETAIL = { lite: [0, 9], low: [0, 14], medium: [3, 20], high: [16, 60], ultra: [35, 110] }; // metres to which full and middle models are drawn
+const HEARD = 3; // how many other karts are heard, the nearest: each costs the sound thread as much as the player's own
 
 /*
  options: world, track, audio, ui, input, settings,
@@ -205,13 +206,15 @@ export function createRace(options) {
     const lead = me ?? rank(order)[0];
     const eye = world.camera.position;
     const [near, mid] = DETAIL[world.quality] ?? DETAIL.medium;
+    for (const r of racers) r.far = Math.hypot(r.view.x - eye.x, r.view.y - eye.y, r.view.z - eye.z);
     for (const r of racers) {
-      const far = Math.hypot(r.view.x - eye.x, r.view.y - eye.y, r.view.z - eye.z);
-      r.model.setDetail(far < near ? 0 : far < mid ? 1 : 2);
+      let nearer = 0;
+      for (const o of racers) if (o !== lead && o.far < r.far) nearer++;
+      r.model.setDetail(r.far < near ? 0 : r.far < mid ? 1 : 2, near === 0);
       r.model.update(r.view, dt, { horn: r.horn, won: r.ms !== null && order[0] === r, lookBack: r === me && buttons.look });
       r.model.headless(r === me && camera.mode === 'helmet' && !me.state.finished && !buttons.look && introOf(now) >= 1);
       r.model.group.visible = !(r === me && (camera.mode === 'hood' && !me.state.finished));
-      if (dt) { fx.kart(r.id, r.view, dt); audio.kart(r.id, r.view, dt, r === lead); }
+      if (dt) { fx.kart(r.id, r.view, dt); audio.kart(r.id, r.view, dt, r === lead, r === lead || nearer < HEARD); }
     }
     field.thrown(thrown.list);
     field.update(dt, lead.view);

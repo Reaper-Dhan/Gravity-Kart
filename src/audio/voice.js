@@ -47,7 +47,7 @@ export function createVoice(ctx, bank, out) {
   return {
     // mine: the kart the camera follows (it changes in the demo race behind the menus)
     // returns how fast it went by, in m/s, in the moment another kart passes close to the ear, else 0
-    update(s, dt, ear, mine) {
+    update(s, dt, ear, mine, heard = true) {
       const now = ctx.currentTime;
       const speed = Math.hypot(s.vx, s.vy, s.vz);
       const rx = s.x - ear.x, ry = s.y - ear.y, rz = s.z - ear.z, d = Math.hypot(rx, ry, rz);
@@ -55,7 +55,7 @@ export function createVoice(ctx, bank, out) {
       let gain = 1, side = 0, passed = 0;
       if (mine) gain = d > 9 ? Math.pow(9 / d, 0.8) : 1;
       else {
-        gain = d > 45 ? 0 : Math.min(1, 4.5 / Math.max(d, 1)) * smooth(45, 25, d);
+        gain = !heard || d > 45 ? 0 : Math.min(1, 4.5 / Math.max(d, 1)) * smooth(45, 25, d);
         side = d > 0.5 ? clamp((rx * ear.rx + ry * ear.ry + rz * ear.rz) / d, -1, 1) * 0.8 : 0;
         if (dist >= 0 && dt > 0) closing += (clamp((dist - d) / dt, -35, 35) - closing) * Math.min(1, dt * 8);
         doppler = SOUND / (SOUND - closing);

@@ -37,7 +37,7 @@ export function createStill(scene, direction) {
     update(focus, camera) {
       camera.getWorldDirection(ahead);
       mid.set(focus.x, focus.y, focus.z).addScaledVector(ahead, reach * 0.55);
-      if (mid.distanceTo(last) < reach * 0.2) return;
+      if (mid.distanceTo(last) < reach * 0.3) return;
       last.copy(mid);
       // whole texels, or the edges of the shadows would creep from one bake to the next
       const texel = (2 * reach) / shadow.mapSize.x, a = mid.dot(right), b = mid.dot(up);
