@@ -1,0 +1,70 @@
+{
+ "alpine": {
+  "file": "alpine.hdr",
+  "source": "table_mountain_2_puresky",
+  "dir": [
+   0.648,
+   0.122,
+   0.752
+  ],
+  "elevationDeg": 7.0,
+  "color": [
+   1.0,
+   0.846,
+   0.422
+  ],
+  "peak": 1398.7,
+  "skyMean": 0.139
+ },
+ "mesa": {
+  "file": "mesa.hdr",
+  "source": "kloppenheim_06_puresky",
+  "dir": [
+   0.782,
+   0.122,
+   0.611
+  ],
+  "elevationDeg": 7.0,
+  "color": [
+   1.0,
+   0.641,
+   0.306
+  ],
+  "peak": 5.9,
+  "skyMean": 0.568
+ },
+ "town": {
+  "file": "town.hdr",
+  "source": "kloppenheim_07_puresky",
+  "dir": [
+   0.645,
+   0.615,
+   0.454
+  ],
+  "elevationDeg": 38.0,
+  "color": [
+   0.715,
+   0.879,
+   1.0
+  ],
+  "peak": 1.9,
+  "skyMean": 0.298
+ },
+ "ember": {
+  "file": "ember.hdr",
+  "source": "belfast_sunset_puresky",
+  "dir": [
+   0.651,
+   0.074,
+   0.755
+  ],
+  "elevationDeg": 4.2,
+  "color": [
+   1.0,
+   0.748,
+   0.451
+  ],
+  "peak": 19.5,
+  "skyMean": 0.93
+ }
+}

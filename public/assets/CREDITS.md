@@ -1,0 +1,89 @@
+# Third-party assets
+
+- tex/asphalt/*.webp — https://polyhaven.com/a/asphalt_02 — CC0
+- tex/asphalt_worn/*.webp — https://polyhaven.com/a/asphalt_04 — CC0
+- tex/cobble/*.webp — https://polyhaven.com/a/cobblestone_floor_08 — CC0
+- tex/dirt/*.webp — https://polyhaven.com/a/rocky_trail_02 — CC0
+- tex/sand/*.webp — https://polyhaven.com/a/gravelly_sand — CC0
+- tex/gravel/*.webp — https://polyhaven.com/a/rocky_trail — CC0
+- tex/wood_planks/*.webp — https://polyhaven.com/a/weathered_brown_planks — CC0
+- tex/snow/*.webp — https://polyhaven.com/a/snow_02 — CC0
+- tex/basalt/*.webp — https://polyhaven.com/a/dark_rock — CC0
+- tex/ash/*.webp — https://polyhaven.com/a/burned_ground_01 — CC0
+- tex/metal_plate/*.webp — https://polyhaven.com/a/metal_plate — CC0
+- tex/concrete/*.webp — https://polyhaven.com/a/concrete_floor_02 — CC0
+- tex/stone_wall/*.webp — https://polyhaven.com/a/stone_wall — CC0
+- tex/grass/*.webp — https://polyhaven.com/a/leafy_grass — CC0
+- tex/alpine_rock/*.webp — https://polyhaven.com/a/rock_face_03 — CC0
+- tex/red_rock/*.webp — https://polyhaven.com/a/cliff_side — CC0
+- tex/volcanic_rock/*.webp — https://polyhaven.com/a/rock_wall_10 — CC0
+- tex/forest_floor/*.webp — https://polyhaven.com/a/forrest_ground_01 — CC0
+- tex/scree/*.webp — https://polyhaven.com/a/rocks_ground_02 — CC0
+- tex/bark/*.webp — https://polyhaven.com/a/pine_bark — CC0
+- tex/plaster/*.webp — https://polyhaven.com/a/white_plaster_02 — CC0
+- tex/roof_tiles/*.webp — https://polyhaven.com/a/ceramic_roof_01 — CC0
+- tex/slate/*.webp — https://polyhaven.com/a/roof_slates_03 — CC0
+- tex/brick/*.webp — https://polyhaven.com/a/red_brick_03 — CC0
+- tex/straw/*.webp — https://polyhaven.com/a/thatch_roof_angled — CC0
+- tex/rusty_metal/*.webp — https://polyhaven.com/a/rust_coarse_01 — CC0
+- sky/alpine.hdr — https://polyhaven.com/a/table_mountain_2_puresky — CC0
+- sky/mesa.hdr — https://polyhaven.com/a/kloppenheim_06_puresky — CC0
+- sky/town.hdr — https://polyhaven.com/a/kloppenheim_07_puresky — CC0
+- sky/ember.hdr — https://polyhaven.com/a/belfast_sunset_puresky — CC0
+- props/boulder.glb — https://polyhaven.com/a/boulder_01 — CC0
+- props/boulder_desert.glb — https://polyhaven.com/a/namaqualand_boulder_02 — CC0
+- props/rock_slab.glb — https://polyhaven.com/a/rock_07 — CC0
+- props/rock_face.glb — https://polyhaven.com/a/rock_face_01 — CC0
+- props/rock_face_b.glb — https://polyhaven.com/a/rock_face_02 — CC0
+- props/cliff_desert.glb — https://polyhaven.com/a/namaqualand_cliff_01 — CC0
+- props/stump.glb — https://polyhaven.com/a/tree_stump_01 — CC0
+- props/log.glb — https://polyhaven.com/a/dead_tree_trunk — CC0
+- props/barrel.glb — https://polyhaven.com/a/Barrel_02 — CC0
+- props/crate.glb — https://polyhaven.com/a/wooden_crate_02 — CC0
+- props/buoy.glb — https://polyhaven.com/a/lateral_sea_marker — CC0
+- props/fir_bough.webp, props/scrub.webp — composed from https://polyhaven.com/a/fir_tree_01 twig textures — CC0
+- props/fir_bough.webp, props/scrub.webp, props/fir_tree.webp — composed from https://polyhaven.com/a/fir_tree_01 twig textures — CC0
+- kart/color.webp, kart/normal.webp, kart/orm.webp (wood, leather, rust, cloth layers; other layers procedural): https://ambientcg.com/view?id=Wood049, Wood067, Leather026, Rust007, Fabric045, CC0
+- kart/driver.glb (body shape and rig, generated with MPFB from the MakeHuman base mesh): https://static.makehumancommunity.org/mpfb.html, CC0 assets
+- kart/*.glb, kart/grunge.webp: made by tools/kart/*.py, original work
+- audio/ (roll_asphalt+roll_metal) — https://freesound.org/people/slugore/sounds/94640/ — CC0
+- audio/ (roll_asphalt+roll_metal) — https://freesound.org/people/unfa/sounds/160160/ — CC0
+- audio/ (roll_cobble) — https://freesound.org/people/Yuval/sounds/197307/ — CC0
+- audio/ (roll_dirt) — https://freesound.org/people/OBXJohn/sounds/251662/ — CC0
+- audio/ (roll_wood) — https://freesound.org/people/Bruno_Garcez/sounds/243762/ — CC0
+- audio/ (wind) — https://freesound.org/people/ChemiCatz/sounds/267899/ — CC0
+- audio/ (wind) — https://freesound.org/people/qubodup/sounds/184944/ — CC0
+- audio/ (skid) — https://freesound.org/people/shatterstars/sounds/492071/ — CC0
+- audio/ (scrape) — https://freesound.org/people/deerlord/sounds/534852/ — CC0
+- audio/ (scrape) — https://freesound.org/people/tgerginov/sounds/580468/ — CC0
+- audio/ (freewheel) — https://freesound.org/people/stib/sounds/494328/ — CC0
+- audio/ (rattle) — https://freesound.org/people/craigsmith/sounds/482766/ — CC0
+- audio/ (brake) — https://freesound.org/people/joesgarage/sounds/465353/ — CC0
+- audio/ (wood1+wood2+crash_*) — https://freesound.org/people/TheLittleCrow/sounds/589866/ — CC0
+- audio/ (crash_small) — https://freesound.org/people/Sheyvan/sounds/569694/ — CC0
+- audio/ (crash_*) — https://freesound.org/people/harrisonlace/sounds/873248/ — CC0
+- audio/ (crash_med) — https://freesound.org/people/qubodup/sounds/332058/ — CC0
+- audio/ (crash_big) — https://freesound.org/people/squareal/sounds/237375/ — CC0
+- audio/ (straw1+straw2) — https://freesound.org/people/BonginkosiMakhubu190225/sounds/542690/ — CC0
+- audio/ (metal1+metal2+roll_metal) — https://freesound.org/people/freemaster2/sounds/402384/ — CC0
+- audio/ (metal1+metal2) — https://freesound.org/people/Robo9418/sounds/840307/ — CC0
+- audio/ (sandbag+ui_bag) — https://freesound.org/people/launchsite/sounds/623691/ — CC0
+- audio/ (thud*+straw*+sandbag) — https://freesound.org/people/genel/sounds/395025/ — CC0
+- audio/ (thud2) — https://freesound.org/people/deleted_user_2104797/sounds/346694/ — CC0
+- audio/ (push1-3) — https://freesound.org/people/Nox_Sound/sounds/556002/ — CC0
+- audio/ (go) — https://freesound.org/people/mcpable/sounds/131930/ — CC0
+- audio/ (horn1) — https://freesound.org/people/Breviceps/sounds/468441/ — CC0
+- audio/ (horn2) — https://freesound.org/people/loganzsound/sounds/774253/ — CC0
+- audio/ (cheer) — https://freesound.org/people/kyles/sounds/455659/ — CC0
+- audio/ (crowd) — https://freesound.org/people/kyles/sounds/629852/ — CC0
+- audio/ (amb_alpine) — https://freesound.org/people/Nordliecht/sounds/855953/ — CC0
+- audio/ (amb_alpine) — https://freesound.org/people/deleted_user_229898/sounds/59901/ — CC0
+- audio/ (amb_alpine) — https://freesound.org/people/burkay/sounds/157311/ — CC0
+- audio/ (amb_mesa) — https://freesound.org/people/dhallcomposer/sounds/697217/ — CC0
+- audio/ (amb_mesa) — https://freesound.org/people/Sassaby/sounds/827840/ — CC0
+- audio/ (amb_town+wet) — https://freesound.org/people/_lynks/sounds/595717/ — CC0
+- audio/ (amb_ember) — https://freesound.org/people/Halion/sounds/17785/ — CC0
+- audio/ (lava) — https://freesound.org/people/Fission9/sounds/474852/ — CC0
+- audio/music_*.mp3, audio/ui_*.mp3 — https://github.com/sgossner/VSCO-2-CE — CC0 (VSCO 2 Community Edition samples; score original)
+- fx/atlas.webp — tools/audio/fx_atlas.py — original
+- props/crowd.webp, props/crowd_normal.webp, props/crowd.json: rendered by tools/kart/crowd.py from MakeHuman/MPFB bodies, hair, skins and clothes (makehuman system assets, hats01, glasses01), CC0 packs from https://static.makehumancommunity.org/assets/assetpacks.html
