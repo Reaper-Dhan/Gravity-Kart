@@ -1,0 +1,283 @@
+// The world around the race: renderer, sky, light, land, road, edges, weather and the post chain.
+import * as THREE from 'three';
+import { SunLight } from 'three/addons/lights/SunLight.js';
+import { rng, clamp, damp } from '../core/math.js';
+import { MOODS } from './moods.js';
+import { QUALITY, createScaler } from './quality.js';
+import { createMaterials, noiseTexture } from './assets.js';
+import { installAtmosphere, removeAtmosphere, sunDirection } from './atmosphere.js';
+import { createSky } from './sky.js';
+import { createTerrain } from './terrain.js';
+import { createRoad, preloadRoad } from './road.js';
+import { createEdges } from './edges.js';
+import { createGrass } from './grass.js';
+import { createWater } from './water.js';
+import { createSmoke } from './smoke.js';
+import { createWeather } from './weather.js';
+import { createLights } from './lights.js';
+import { createProps } from './props.js';
+import { createShade } from './shade.js';
+import { createPost } from './post.js';
+import { createGpuTimer } from './gpuTimer.js';
+
+export { QUALITY };
+
+const DRESS = import.meta.glob('./dress/*.js');
+const TIERS = ['low', 'medium', 'high', 'ultra'];
+
+// lets the browser paint the loading bar between long steps
+const breathe = () => new Promise((done) => setTimeout(done));
+
+function guessTier(renderer) {
+  const gl = renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
+  const gpu = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '';
+  if (/swiftshader|llvmpipe|mali|adreno|powervr|(U?HD) Graphics/i.test(gpu)) return 'low';
+  if (/nvidia|geforce|rtx|radeon rx|apple m\d/i.test(gpu)) return 'high';
+  return 'medium';
+}
+
+export async function createWorld({ canvas, track, quality = 'auto', onProgress = () => {} }) {
+  const mood = MOODS[track.id];
+  installAtmosphere(mood);
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality === 'low', alpha: false, stencil: false, powerPreference: 'high-performance' });
+  let auto = quality === 'auto';
+  const guessed = guessTier(renderer);
+  let tier = auto ? guessed : quality;
+  let q = QUALITY[tier];
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.info.autoReset = false;
+  renderer.toneMappingExposure = mood.exposure;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(68, 16 / 9, 0.3, 12000);
+  scene.fog = new THREE.FogExp2(new THREE.Color(...mood.fog.color), 0);
+  scene.fog.density = track.frame(track.startS).y - mood.fog.below; // the haze floor, see atmosphere.js
+
+  const sun = new SunLight(new THREE.Color(...mood.sun.color), mood.sun.intensity);
+  sunDirection(mood, sun.position);
+  sun.castShadow = true;
+  sun.shadow.bias = -0.0002;
+  sun.shadow.normalBias = 0.035;
+  sun.shadow.camera.near = 0.5;
+  scene.add(sun);
+  let fill = null;
+  if (mood.sun.moon) scene.add((fill = new THREE.HemisphereLight(0x5a6c96, 0x2a2018, 0.7)));
+
+  const time = { value: 0 };
+  const noise = noiseTexture();
+  const small = tier === 'low' || tier === 'medium';
+  const materials = createMaterials(renderer, q.anisotropy, small ? 1024 : 0);
+
+  // one bar for work that runs side by side: each part moves its own share of it
+  const shares = { sky: 0.08, land: 0.47, dress: 0.2, textures: 0.1, shaders: 0.15 }, done = {};
+  let shown = 0;
+  const progress = (part, p) => {
+    done[part] = Math.max(done[part] ?? 0, clamp(p, 0, 1));
+    const total = Object.entries(done).reduce((sum, [k, v]) => sum + shares[k] * v, 0);
+    if (total > shown) onProgress((shown = Math.min(1, total)));
+  };
+  progress('sky', 0.1);
+
+  // everything that does not wait for something else starts now
+  const loadDress = DRESS[`./dress/${track.id}.js`];
+  const dressModule = loadDress?.().catch((e) => console.error(`dressing ${track.id} failed`, e));
+  preloadRoad(materials, track);
+  const terrain = createTerrain({ scene, track, mood, quality: q, materials, noise, onProgress: (p) => progress('land', p) });
+  const [sky, land] = await Promise.all([createSky(renderer, track.id, mood, small).then((s) => (progress('sky', 1), s)), terrain.ready]);
+  scene.add(sky.mesh);
+  scene.environment = sky.env;
+  scene.environmentIntensity = mood.env;
+  await breathe();
+  const ctx = { scene, track, mood, quality: q, materials, noise, time, sunVisibility: land.sunVisibility };
+  const shade = createShade(land.shade);
+  const road = createRoad(ctx);
+  const edges = createEdges(ctx);
+  const grass = createGrass(ctx);
+  const firstGrass = terrain.grass(grass.add);
+  let lights = createLights(scene, q.lights);
+  const light = (params) => lights.add(params);
+  const water = createWater({ ...ctx, seaY: land.seaY, centre: land.centre, light });
+  const smoke = createSmoke({ scene, cone: land.cone, noise, time });
+  const weather = () => createWeather({ scene, track, mood, quality: q, time });
+  let falling = weather();
+  const props = createProps(scene);
+  const updates = [];
+
+  const scaler = createScaler();
+  const timer = createGpuTimer(renderer);
+  let post = null, size = { w: canvas.clientWidth || 1600, h: canvas.clientHeight || 900, dpr: 1 };
+
+  function apply() {
+    scaler.reset(q);
+    sun.shadow.mapSize.set(q.shadowSize, q.shadowSize);
+    sun.shadow.camera.far = q.shadowFar;
+    sun.shadow.map?.dispose();
+    sun.shadow.map = null;
+    post?.dispose();
+    post = q.post ? createPost({ renderer, scene, camera, mood, quality: q, noise, time }) : null;
+    renderer.toneMapping = post ? THREE.NoToneMapping : mood.toneMap === 'agx' ? THREE.AgXToneMapping : THREE.ACESFilmicToneMapping;
+    resize(size.w, size.h, size.dpr);
+  }
+
+  function resize(w, h, dpr = 1) {
+    size = { w, h, dpr };
+    const ratio = Math.min(dpr, q.dpr);
+    renderer.setPixelRatio(post ? ratio : ratio * scaler.scale);
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    post?.setSize(Math.round(w * ratio * scaler.scale), Math.round(h * ratio * scaler.scale));
+  }
+
+  let haze = scene.fog.density;
+  // automatic quality: how long the race has run, how long it has been too slow or comfortably fast
+  let age = 0, slow = 0, fast = 0, retries = 2;
+  const shaken = new THREE.Vector3();
+  apply();
+
+  // shaders compile while the scenery is still loading: the land and road first, then whatever has been added since
+  let compiling = null;
+  function precompile() {
+    if (compiling) return compiling;
+    renderer.setRenderTarget(post?.target ?? null);
+    compiling = renderer.compileAsync(scene, camera).then(() => { compiling = null; });
+    renderer.setRenderTarget(null);
+    return compiling;
+  }
+  const early = Promise.all([precompile(), post?.compile()]);
+
+  let kit = null;
+  await breathe();
+  const dress = (await dressModule)?.default;
+  if (dress) {
+    try {
+      kit = await dress({
+        track, scene, renderer, materials, sun, rng: rng(`${track.id}-dress`), quality: { ...q, name: tier },
+        add: props.add, instanced: props.instanced, light,
+        onUpdate: (fn) => updates.push(fn),
+        progress: (p) => { progress('dress', p); precompile(); },
+        water: { y: water.y },
+        landHeight: terrain.height,
+      });
+    } catch (e) {
+      console.error(`dressing ${track.id} failed`, e); // a race without scenery beats no race
+    }
+  }
+  progress('dress', 1);
+  await materials.ready();
+  // upload a few at a time so the page keeps painting
+  const textures = materials.list().filter((t) => t.image);
+  for (let i = 0; i < textures.length; i += 4) {
+    for (const t of textures.slice(i, i + 4)) renderer.initTexture(t);
+    progress('textures', (i + 4) / textures.length);
+    await breathe();
+  }
+  progress('textures', 1);
+  await firstGrass;
+
+  function update(dt, t, focus) {
+    time.value = t;
+    haze = damp(haze, track.frame(focus.s).y - mood.fog.below, 0.6, dt);
+    if (Math.abs(haze - scene.fog.density) > 80) haze = scene.fog.density = track.frame(focus.s).y - mood.fog.below;
+    scene.fog.density = haze;
+    sky.setBase(haze);
+    props.update(focus);
+    edges.update(focus);
+    grass.update(t, focus);
+    falling.update(dt, focus);
+    lights.update(dt, camera, focus);
+    for (const fn of updates) fn(dt, t, focus);
+  }
+
+  function setQuality(next) {
+    auto = next === 'auto';
+    use(auto ? guessed : next);
+  }
+
+  function use(name) {
+    if (name === tier) return;
+    tier = name;
+    const before = q;
+    q = QUALITY[tier];
+    world.quality = tier;
+    if (before.lights !== q.lights) {
+      lights.dispose();
+      lights = createLights(scene, q.lights, lights.sources);
+    }
+    if (before.rain !== q.rain) { falling.dispose(); falling = weather(); }
+    apply();
+  }
+
+  function render(dt, { speed = 0, blur = 1, focusDistance = 6, shake = 0 } = {}) {
+    if (scaler.tick(q, timer.ms)) resize(size.w, size.h, size.dpr);
+    // Automatic quality starts from the GPU's name. The first seconds are not judged (shaders and textures are still
+    // settling); after that it steps down when even the smallest picture cannot keep up, and back up once it can.
+    age += dt;
+    const judging = auto && age > 4;
+    slow = judging && scaler.scale <= q.minScale && scaler.frame > 1 / 45 ? slow + dt : 0;
+    fast = judging && tier !== guessed && scaler.scale >= q.scale && scaler.frame < 1 / 55 ? fast + dt : 0;
+    if (slow > 4 && tier !== 'low') { slow = 0; use(TIERS[TIERS.indexOf(tier) - 1]); }
+    else if (fast > 6 && retries > 0) { fast = 0; retries--; use(TIERS[TIERS.indexOf(tier) + 1]); }
+    shaken.copy(camera.position);
+    if (shake > 0) camera.position.set(shaken.x + (Math.random() - 0.5) * shake * 0.05, shaken.y + (Math.random() - 0.5) * shake * 0.05, shaken.z + (Math.random() - 0.5) * shake * 0.05);
+    camera.updateMatrixWorld();
+    renderer.info.reset();
+    timer.begin();
+    if (post) post.render({ blur: blur * clamp((speed - 11) / 26, 0, 1) * 0.04, focusDistance });
+    else renderer.render(scene, camera);
+    timer.end();
+    camera.position.copy(shaken);
+  }
+
+  const world = {
+    renderer, scene, camera, sun, track, quality: tier,
+    update, render, resize, setQuality,
+    stats: () => ({
+      fps: Math.round(1 / scaler.frame), frameMs: +(scaler.frame * 1000).toFixed(2), gpuMs: +timer.ms.toFixed(2),
+      calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, scale: scaler.scale, quality: tier,
+    }),
+    lit(object) {
+      object.traverse((o) => {
+        if (!o.isMesh || o.userData.shadow === true) return; // a mesh that only casts a shadow
+        o.receiveShadow = true;
+        o.castShadow = o.userData.shadow ?? !o.material.transparent;
+        for (const m of [o.material].flat()) shade.patch(m);
+      });
+      return object;
+    },
+    surfaceTint: (surface) => road.surfaceTint(surface),
+    signal: (n) => kit?.signal?.(n), // start lights: 3, 2, 1 red, 0 green, null off
+    dispose() {
+      for (const part of [post, road, edges, grass, water, smoke, falling, props, lights, terrain, sky, materials, timer]) part?.dispose();
+      noise.dispose();
+      shade.dispose();
+      sun.dispose();
+      fill?.dispose();
+      // whatever the dress modules added
+      scene.traverse((o) => {
+        o.geometry?.dispose();
+        for (const m of [o.material].flat()) if (m) { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); m.dispose(); }
+      });
+      scene.clear();
+      removeAtmosphere();
+      renderer.dispose();
+    },
+  };
+
+  // compile everything before the first visible frame
+  const start = track.frame(track.startS);
+  camera.position.set(start.x - start.tx * 8, start.y + 3, start.z - start.tz * 8);
+  camera.lookAt(start.x + start.tx * 10, start.y, start.z + start.tz * 10);
+  camera.updateMatrixWorld();
+  update(0.016, 0, { x: start.x, y: start.y, z: start.z, s: track.startS });
+  progress('shaders', 0.1);
+  await early;
+  await compiling;
+  await precompile();
+  progress('shaders', 0.7);
+  await breathe();
+  render(0.016);
+  progress('shaders', 1);
+  return world;
+}
