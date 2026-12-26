@@ -100,16 +100,33 @@ async function kart(id) {
     detail: mergeGeometries([parts[`body${l}`], ...corners(parts[`wheel${l}`])]),
     paint: parts[`paint${l}`],
   }));
-  for (const lod of lods.slice(1)) lod.whole = mergeGeometries([lod.detail, lod.paint]); // seen from further off: one draw, no clear coat
-  for (const lod of lods) lod.shadow = mergeGeometries([lod.detail, lod.paint].map(outline)); // one draw per shadow map
   for (let l = 0; l < 3; l++) { parts[`body${l}`].dispose(); parts[`wheel${l}`].dispose(); }
   parts.plate.setAttribute('uv', parts.plate.getAttribute('kuv'));
   assets.karts.set(id, { lods, plate: parts.plate, info });
 }
 
+// The driver's bones follow the kart's own in one skeleton.
+function seated(geometry, after) {
+  const g = new THREE.BufferGeometry(), from = geometry.attributes.skinIndex;
+  for (const [name, a] of Object.entries(geometry.attributes)) g.setAttribute(name, a);
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(from.array.map((i) => i + after), 4));
+  g.setIndex(geometry.index);
+  return g;
+}
+
+// Seen from further off, kart and driver are one mesh and one draw, without the clear coat. So are their shadows.
+function board(kart, driver) {
+  kart.lods.forEach((lod, l) => {
+    const rider = seated(driver.parts[`driver${l}`], kart.info.bones.length);
+    if (l) lod.whole = mergeGeometries([lod.detail, lod.paint, rider]); else kart.rider = rider;
+    lod.shadow = mergeGeometries([lod.detail, lod.paint, rider].map(outline));
+  });
+}
+
 export function loadKarts() {
   pending ??= (async () => {
     const [tex, driver] = await Promise.all([textures(), model('driver'), ...KARTS.map((k) => kart(k.id))]);
+    for (const k of assets.karts.values()) board(k, driver);
     assets.textures = tex;
     assets.driver = driver;
   })().catch((e) => { pending = null; throw e; });

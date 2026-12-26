@@ -179,35 +179,42 @@ export function terrainMaterial(materials, mood, noise, cone) {
 
 // Chunks are merged per district, so the whole land costs a few draw calls.
 const DISTRICT = 480, FAR = 768;
+const COARSE = 260; // metres from which a district is drawn with its coarse triangles
 const district = (c, centre) => (c.size >= FAR
   ? `far ${c.x + c.size / 2 > centre.x} ${c.z + c.size / 2 > centre.z}`
   : `${Math.floor((c.x + c.size / 2) / DISTRICT)} ${Math.floor((c.z + c.size / 2) / DISTRICT)}`);
 
 function merge(parts) {
   const y = parts[0].y, x = Math.min(...parts.map((p) => p.x)), z = Math.min(...parts.map((p) => p.z));
-  let verts = 0, corners = 0;
-  for (const p of parts) { verts += p.pos.length / 3; corners += p.index.length; }
-  const pos = new Float32Array(verts * 3), nor = new Int8Array(verts * 4), data = new Uint8Array(verts * 4), index = new Uint32Array(corners);
+  let verts = 0, corners = 0, few = 0;
+  for (const p of parts) { verts += p.pos.length / 3; corners += p.index.length; few += p.coarse.length; }
+  const pos = new Float32Array(verts * 3), nor = new Int8Array(verts * 4), data = new Uint8Array(verts * 4), index = new Uint32Array(corners), coarse = new Uint32Array(few);
   const box = new THREE.Box3();
-  let v = 0, i = 0;
+  let v = 0, i = 0, j = 0;
   for (const p of parts) {
     const dx = p.x - x, dy = p.y - y, dz = p.z - z, n = p.pos.length / 3;
     for (let k = 0; k < n; k++) { pos[(v + k) * 3] = p.pos[k * 3] + dx; pos[(v + k) * 3 + 1] = p.pos[k * 3 + 1] + dy; pos[(v + k) * 3 + 2] = p.pos[k * 3 + 2] + dz; }
     nor.set(p.nor, v * 4);
     data.set(p.data, v * 4);
     for (let k = 0; k < p.index.length; k++) index[i + k] = p.index[k] + v;
+    for (let k = 0; k < p.coarse.length; k++) coarse[j + k] = p.coarse[k] + v;
+    j += p.coarse.length;
     box.expandByPoint(new THREE.Vector3(dx, p.minY - y, dz)).expandByPoint(new THREE.Vector3(dx + p.size, p.maxY - y, dz + p.size));
     v += n;
     i += p.index.length;
   }
-  const g = new THREE.BufferGeometry();
+  const g = new THREE.BufferGeometry(), far = new THREE.BufferGeometry();
   g.setIndex(new THREE.BufferAttribute(index, 1));
+  far.setIndex(new THREE.BufferAttribute(coarse, 1));
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
   g.setAttribute('gkData', new THREE.BufferAttribute(data, 4, true));
   g.boundingBox = box;
   g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
-  return { geometry: g, x, y, z };
+  for (const name in g.attributes) far.setAttribute(name, g.attributes[name]); // the same vertices
+  far.boundingBox = g.boundingBox;
+  far.boundingSphere = g.boundingSphere;
+  return { near: g, far, box: box.clone().translate(new THREE.Vector3(x, y, z)), x, y, z };
 }
 
 // A few workers taking jobs off a queue
@@ -246,6 +253,7 @@ export function createTerrain({ scene, track, mood, quality, materials, noise, o
   const pool = createPool(Math.max(2, Math.min(6, (navigator.hardwareConcurrency || 4) - 2)), { type: 'init', trackId: track.id, quads: quality.chunkQuads, density, reach: G?.reach });
   const material = terrainMaterial(materials, mood, noise, ground.cone);
   const { field } = ground;
+  const pieces = [];
   const shade = { ...field, data: new Uint8Array(field.w * field.h) };
 
   // sun visibility at a point, from the baked field
@@ -289,8 +297,9 @@ export function createTerrain({ scene, track, mood, quality, materials, noise, o
       d.parts.push(part);
       onProgress(0.3 + (++done / chunks.length) * 0.7);
       if (--d.left) return;
-      const { geometry, x, y, z } = merge(d.parts);
-      const mesh = new THREE.Mesh(geometry, material);
+      const { near, far, box, x, y, z } = merge(d.parts);
+      const mesh = new THREE.Mesh(near, material);
+      pieces.push({ mesh, near, far, box });
       mesh.position.set(x, y, z);
       mesh.updateMatrix();
       mesh.matrixAutoUpdate = false;
@@ -312,9 +321,12 @@ export function createTerrain({ scene, track, mood, quality, materials, noise, o
       return Promise.all(jobs.slice(0, 8)); // resolves once the stretches around the grid are in
     },
     height: (x, z) => ground.height(x, z, true),
+    update(at) {
+      for (const d of pieces) d.mesh.geometry = d.box.distanceToPoint(at) > COARSE ? d.far : d.near;
+    },
     dispose() {
       pool.end();
-      for (const m of group.children) m.geometry.dispose();
+      for (const d of pieces) { d.near.dispose(); d.far.dispose(); }
       material.dispose();
       scene.remove(group);
     },

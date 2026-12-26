@@ -105,7 +105,7 @@ function clearOfRoad(kit, items) {
 // Alpine firs, about 13 m at scale 1.
 export async function firs(kit, items, { far = 900 } = {}) {
   items = clearOfRoad(kit, items);
-  const [close, middle] = { low: [22, 70], medium: [24, 80], high: [46, 140], ultra: [60, 180] }[kit.quality];
+  const [close, middle] = { low: [22, 70], medium: [16, 55], high: [46, 140], ultra: [60, 180] }[kit.quality];
   const [card, whole] = await Promise.all([kit.texture('fir_bough.webp'), kit.texture('fir_tree.webp')]);
   const needles = leafMaterial(kit, card), impostor = leafMaterial(kit, whole, { alphaTest: 0.3 });
   const bark = kit.mat('bark');
@@ -135,7 +135,7 @@ export async function firs(kit, items, { far = 900 } = {}) {
 
 // Broadleaved trees, 10 m high and 7 m across at scale 1: sprays of leaves on the shell of a lumpy crown.
 export async function broadleaves(kit, items, { far = 700 } = {}) {
-  const [close, middle] = { low: [18, 60], medium: [24, 80], high: [40, 130], ultra: [55, 170] }[kit.quality];
+  const [close, middle] = { low: [18, 60], medium: [16, 55], high: [40, 130], ultra: [55, 170] }[kit.quality];
   const [card, whole] = await Promise.all([kit.texture('leaf_spray.webp'), kit.texture('leaf_tree.webp')]);
   // a little light comes through the leaves, or every tree against the sun would be a black shape
   const leaves = leafMaterial(kit, card, { emissive: 0x9fb060, emissiveMap: card, emissiveIntensity: 0.16 });

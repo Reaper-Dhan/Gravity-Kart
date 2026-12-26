@@ -235,7 +235,7 @@ export function preloadRoad(materials, track) {
   for (const look of [...looks, SHOULDERS[track.def.shoulder ?? 'gravel'] ?? SHOULDERS.gravel]) for (const kind of ['color', 'normal', 'arm']) materials.texture(look.tex, kind);
 }
 
-const PIECE = 72, BLEND = 7, COLS = 11;
+const PIECE = 144, BLEND = 7, COLS = 11;
 
 export function createRoad(ctx) {
   const { scene, track, sunVisibility } = ctx;

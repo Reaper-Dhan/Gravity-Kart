@@ -4,7 +4,8 @@ import { EDGE_OFFSET } from '../core/track.js';
 import { rng } from '../core/math.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const PIECE = 72;
+const PIECE = 72, CELL = PIECE * 2; // stretches of rail, and how much of the road shares one draw
+const SMALL = 160; // metres to which reflectors and straps are drawn
 
 // [outward from the face, height above the road]; faceted where points repeat
 const RAIL = [[0.05, 0.42], [-0.0, 0.47], [0.055, 0.54], [0.06, 0.59], [0.055, 0.64], [-0.0, 0.71], [0.05, 0.76]];
@@ -32,8 +33,8 @@ export function createEdges({ scene, track, mood, materials, sunVisibility }) {
   const f = {};
   const roll = rng(`${track.id}-edges`);
 
-  const steel = keep(new THREE.MeshStandardMaterial({ color: 0xaab0b5, metalness: 0.85, roughness: 0.42, side: THREE.DoubleSide, normalMap: materials.texture('metal_plate', 'normal'), normalScale: new THREE.Vector2(0.25, 0.25) }));
-  const post = keep(new THREE.MeshStandardMaterial({ color: 0x777c80, metalness: 0.8, roughness: 0.55 }));
+  const steel = keep(new THREE.MeshStandardMaterial({ color: 0xaab0b5, metalness: 0.85, roughness: 0.42, vertexColors: true, side: THREE.DoubleSide, normalMap: materials.texture('metal_plate', 'normal'), normalScale: new THREE.Vector2(0.25, 0.25) }));
+  
   const wall = materials.get(mood.walls, mood.walls === 'concrete' ? { scale: 2, tint: 0xa9a49c } : { scale: 1.8 });
   const timber = materials.get('wood_planks', { scale: 1.6, tint: 0xb89c80 });
   const straw = materials.get('straw', { scale: 1.3, tint: 0xcfb985 });
@@ -52,10 +53,12 @@ export function createEdges({ scene, track, mood, materials, sunVisibility }) {
 
   // Parts are gathered per stretch and material, then merged: one draw call each.
   const parts = new Map(), origins = [];
-  const originOf = (cell) => (origins[cell] ??= track.frame(Math.min(track.length, cell * PIECE + PIECE / 2), {}));
+  // posts are duller than the rail they carry and share its draw
+  const tinted = (g, k) => { g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(k), 3)); return g; };
+  const originOf = (cell) => (origins[cell] ??= track.frame(Math.min(track.length, (cell + 0.5) * CELL), {}));
   // g is in coordinates relative to (ox, oy, oz)
   function part(s, material, g, ox, oy, oz) {
-    const cell = Math.floor(s / PIECE), o = originOf(cell);
+    const cell = Math.floor(s / CELL), o = originOf(cell);
     g.translate(ox - o.x, oy - o.y, oz - o.z);
     const key = `${cell}|${material.uuid}`;
     if (!parts.has(key)) parts.set(key, { cell, material, list: [] });
@@ -74,7 +77,7 @@ export function createEdges({ scene, track, mood, materials, sunVisibility }) {
       out.castShadow = material !== red && material !== white && material !== strap;
       out.receiveShadow = true;
       group.add(out);
-      pieces.push(out);
+      pieces.push({ mesh: out, far: out.castShadow ? 420 : SMALL });
       keep(g);
     }
   }
@@ -105,6 +108,7 @@ export function createEdges({ scene, track, mood, materials, sunVisibility }) {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(index);
     g.computeVertexNormals();
+    if (material === steel) tinted(g, 1);
     part(from, material, g, origin.x, origin.y, origin.z);
   }
 
@@ -141,7 +145,7 @@ export function createEdges({ scene, track, mood, materials, sunVisibility }) {
     }
   }
 
-  const railPost = keep(new THREE.BoxGeometry(0.09, 1.25, 0.14)), fencePost = keep(new THREE.BoxGeometry(0.17, 1.6, 0.17)), dot = keep(new THREE.BoxGeometry(0.03, 0.07, 0.09));
+  const railPost = tinted(keep(new THREE.BoxGeometry(0.09, 1.25, 0.14)), 0.45), fencePost = keep(new THREE.BoxGeometry(0.17, 1.6, 0.17)), dot = keep(new THREE.BoxGeometry(0.03, 0.07, 0.09));
   const bale = keep(new THREE.BoxGeometry(0.55, 0.45, 1.1, 2, 2, 4)), band = keep(new THREE.BoxGeometry(0.54, 0.44, 0.018));
   { // straw is soft: rounded and lumpy
     const p = bale.attributes.position, v = new THREE.Vector3();
@@ -159,7 +163,7 @@ export function createEdges({ scene, track, mood, materials, sunVisibility }) {
     for (const [from, to] of runs(track, side, 'rail')) for (let a = from; a < to; a += PIECE) {
       const b = Math.min(to, a + PIECE);
       extrude(a, b, side, RAIL, 2, steel);
-      row(railPost, post, side, steps(a, b - 1, 4).map((s) => [s, 0.14, 0.2]));
+      row(railPost, steel, side, steps(a, b - 1, 4).map((s) => [s, 0.14, 0.2]));
       row(dot, side > 0 ? white : red, side, steps(a + 2, b - 2, 12).map((s) => [s, -0.02, 0.59]));
     }
     for (const [from, to] of runs(track, side, 'wall')) {
@@ -187,7 +191,7 @@ export function createEdges({ scene, track, mood, materials, sunVisibility }) {
   return {
     group,
     update(focus, limit) {
-      for (const m of pieces) m.visible = Math.hypot(m.position.x - focus.x, m.position.z - focus.z) < Math.min(420, limit);
+      for (const { mesh: m, far } of pieces) m.visible = Math.hypot(m.position.x - focus.x, m.position.z - focus.z) < Math.min(far, limit) + CELL / 2;
     },
     dispose() { for (const x of owned) x.dispose(); scene.remove(group); },
   };

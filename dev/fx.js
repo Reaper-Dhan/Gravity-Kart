@@ -1,4 +1,5 @@
 // Test bench for effects, cameras and sound. ?track=mesa&mode=chase&stub=1&live=1&audio=1
+import { drawCasters } from '../src/core/casters.js';
 import * as THREE from 'three';
 import { getTrack } from '../src/tracks/index.js';
 import { createKart, stepKart, createBot } from '../src/sim/index.js';
@@ -15,6 +16,7 @@ async function makeWorld() {
   }
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.shadowMap.enabled = true;
+  drawCasters(renderer);
   renderer.toneMapping = THREE.AgXToneMapping;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0.35, 0.45, 0.65);

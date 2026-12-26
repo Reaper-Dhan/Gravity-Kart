@@ -1,5 +1,6 @@
 // Kart studio: every body and paint under neutral light, with the KartState numbers on sliders.
 // Screenshot hooks: studio.set({...}), studio.view(name), studio.grid(), studio.one().
+import { drawCasters } from '../src/core/casters.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -9,6 +10,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.shadowMap.enabled = true;
+drawCasters(renderer);
 renderer.shadowMap.type = THREE.PCFShadowMap;
 document.body.append(renderer.domElement);
 const scene = new THREE.Scene();

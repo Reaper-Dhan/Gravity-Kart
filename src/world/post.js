@@ -170,14 +170,19 @@ void main() {
 }`;
 
 const FXAA = `
-uniform sampler2D map; uniform vec2 texel; varying vec2 vUv;
+uniform sampler2D map; uniform vec2 texel; uniform float sharp; varying vec2 vUv;
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 void main() {
   vec3 m = texture2D(map, vUv).rgb;
-  float nw = luma(texture2D(map, vUv - texel * 0.5).rgb), ne = luma(texture2D(map, vUv + texel * vec2(0.5, -0.5)).rgb);
-  float sw = luma(texture2D(map, vUv + texel * vec2(-0.5, 0.5)).rgb), se = luma(texture2D(map, vUv + texel * 0.5).rgb);
+  vec3 p = texture2D(map, vUv - texel * 0.5).rgb, q = texture2D(map, vUv + texel * vec2(0.5, -0.5)).rgb;
+  vec3 r = texture2D(map, vUv + texel * vec2(-0.5, 0.5)).rgb, s = texture2D(map, vUv + texel * 0.5).rgb;
+  float nw = luma(p), ne = luma(q), sw = luma(r), se = luma(s);
   float l = luma(m), lo = min(l, min(min(nw, ne), min(sw, se))), hi = max(l, max(max(nw, ne), max(sw, se)));
-  if (hi - lo < max(0.04, hi * 0.12)) { gl_FragColor = vec4(m, 1.0); return; }
+  if (hi - lo < max(0.04, hi * 0.12)) {
+    // no edge here: give back the crispness lost by drawing fewer pixels than the screen has
+    gl_FragColor = vec4(max(m + (m - (p + q + r + s) * 0.25) * sharp, 0.0), 1.0);
+    return;
+  }
   vec2 dir = vec2((sw + se) - (nw + ne), (nw + sw) - (ne + se));
   dir = clamp(dir / (min(abs(dir.x), abs(dir.y)) + max((nw + ne + sw + se) * 0.03, 0.008)), -8.0, 8.0) * texel;
   vec3 a = 0.5 * (texture2D(map, vUv - dir / 6.0).rgb + texture2D(map, vUv + dir / 6.0).rgb);
@@ -217,7 +222,7 @@ export function createPost({ renderer, scene, camera, mood, quality, noise, time
     saturation: { value: mood.grade.saturation }, contrast: { value: mood.grade.contrast },
     lift: { value: new THREE.Vector3(...mood.grade.lift) }, gain: { value: new THREE.Vector3(...mood.grade.gain) },
   });
-  const fxaa = ldr && make(FXAA, { map: { value: ldr.texture }, texel: { value: new THREE.Vector2() } });
+  const fxaa = ldr && make(FXAA, { map: { value: ldr.texture }, texel: { value: new THREE.Vector2() }, sharp: { value: 0 } });
 
   function draw(material, into) {
     quad.material = material;
@@ -247,6 +252,7 @@ export function createPost({ renderer, scene, camera, mood, quality, noise, time
       final.uniforms.texel.value.set(1 / w, 1 / h);
       ao?.uniforms.texel.value.set(1 / w, 1 / h);
       fxaa?.uniforms.texel.value.set(1 / w, 1 / h);
+      if (fxaa) fxaa.uniforms.sharp.value = Math.max(0, Math.min(1.6, (renderer.domElement.width / w - 1) * 3));
     },
     render({ blur = 0, focusDistance = 6 } = {}) {
       renderer.setRenderTarget(main);

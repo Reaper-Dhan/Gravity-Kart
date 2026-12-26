@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { rng, clamp, damp } from '../core/math.js';
+import { drawCasters } from '../core/casters.js';
 import { MOODS } from './moods.js';
 import { QUALITY, createScaler } from './quality.js';
 import { createMaterials, noiseTexture } from './assets.js';
@@ -46,7 +47,9 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
   let q = QUALITY[tier];
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  drawCasters(renderer);
   renderer.info.autoReset = false;
+  renderer.debug.checkShaderErrors = import.meta.env.DEV; // asking each shader for its log stops the picture for a moment
   renderer.toneMappingExposure = mood.exposure;
 
   const scene = new THREE.Scene();
@@ -89,7 +92,7 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
   scene.environment = sky.env;
   scene.environmentIntensity = mood.env;
   await breathe();
-  const view = { far: q.view }; // changes with the quality
+  const reach = mood.view ?? 1, view = { far: q.view * reach }; // changes with the quality
   const ctx = { scene, track, mood, quality: q, materials, noise, time, sunVisibility: land.sunVisibility };
   const shade = createShade(land.shade);
   const road = createRoad(ctx);
@@ -187,6 +190,7 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
     if (Math.abs(haze - scene.fog.density) > 80) haze = scene.fog.density = track.frame(focus.s).y - mood.fog.below;
     scene.fog.density = haze;
     sky.setBase(haze);
+    terrain.update(camera.position);
     props.update(focus, view.far * 1.3);
     edges.update(focus, view.far);
     road.update(focus, view.far * 2.2);
@@ -209,7 +213,7 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
     const before = q;
     q = racing && before.post && !QUALITY[tier].post ? { ...QUALITY[tier], post: true } : QUALITY[tier];
     world.quality = tier;
-    view.far = q.view;
+    view.far = q.view * reach;
     if (before.lights !== q.lights && !racing) {
       lights.dispose();
       lights = createLights(scene, lampsOf(q), lights.sources);
@@ -254,6 +258,13 @@ export async function createWorld({ canvas, track, quality = 'auto', onProgress 
         for (const m of [o.material].flat()) shade.patch(m);
       });
       return object;
+    },
+    // Builds the shaders of things added after loading. They stay out of the picture until then, or it would freeze.
+    async warm(objects) {
+      const waiting = [];
+      for (const top of objects) top.traverse((o) => { if (o.isMesh && o.layers.mask) waiting.push([o, o.layers.mask]); });
+      for (const [o] of waiting) o.layers.mask = 0;
+      try { await compiling; await precompile(); } finally { for (const [o, mask] of waiting) o.layers.mask = mask; }
     },
     surfaceTint: (surface) => road.surfaceTint(surface),
     signal: (n) => kit?.signal?.(n), // start lights: 3, 2, 1 red, 0 green, null off

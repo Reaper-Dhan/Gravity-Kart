@@ -17,5 +17,5 @@ self.onmessage = ({ data }) => {
   else if (data.type === 'lit') out = ground.litRows(job.land.heights, job.land.top, data.j0, data.j1);
   else if (data.type === 'build') out = ground.build(data.chunk, job.quads, job.land.shade);
   else if (data.type === 'grass') out = ground.grassStrip(data.s0, job.density, job.reach);
-  self.postMessage(out, out ? [out.buffer, out.pos?.buffer, out.nor?.buffer, out.data?.buffer, out.index?.buffer, out.spots?.buffer].filter(Boolean) : []);
+  self.postMessage(out, out ? [out.buffer, out.pos?.buffer, out.nor?.buffer, out.data?.buffer, out.index?.buffer, out.coarse?.buffer, out.spots?.buffer].filter(Boolean) : []);
 };

@@ -4,6 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { assets } from './assets.js';
 import { kartMaterial, paintUniforms } from './material.js';
 import { rng } from '../core/math.js';
+import { depthByKind } from '../core/casters.js';
 
 const BURLAP = 14, LEATHER = 7, PLY = 5, PAINT = 0;
 let shared = null;
@@ -91,7 +92,7 @@ export function createBagField(track) {
     tint.set([fade * 0.7, fade * 0.38, fade * 0.04], i * 3);
   }
   ringGeometry.setAttribute('color', new THREE.BufferAttribute(tint, 3));
-  const ringMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const ringMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   const rings = new THREE.InstancedMesh(ringGeometry, ringMaterial, Math.max(1, count));
 
   const matrix = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
@@ -127,11 +128,12 @@ export function createBagField(track) {
   for (const bag of track.bags) set(bag.id, true);
   resting.count = rings.count = 0;
   resting.castShadow = resting.receiveShadow = flying.castShadow = true;
+  depthByKind(resting); depthByKind(flying);
   flying.count = 0;
   flying.frustumCulled = false;
   group.add(resting, rings, flying);
 
-  let time = 0, flight = null;
+  let time = 0, flight = null, warm = 30;
 
   // list: every thrown bag as race/bags.js moves it, { x, y, z, s, yaw, age, rest }; y is 0.13 above where it lands
   function thrown(list) { flight = list; }
@@ -147,7 +149,8 @@ export function createBagField(track) {
       flying.setMatrixAt(i, matrix.compose(p.set(b.x, b.y - 0.128, b.z), q, one));
     }
     flying.count = n;
-    flying.instanceMatrix.needsUpdate = true;
+    flying.visible = n > 0 || warm-- > 0; // drawn empty at first, so its shaders are ready before the first throw
+    if (n) flying.instanceMatrix.needsUpdate = true;
   }
 
   return {

@@ -50,6 +50,7 @@ export function createRace(options) {
       input: IDLE, others: [], last: IDLE,
     });
   }
+  world.warm([field.group, ...fx.meshes, ...racers.map((r) => r.model.group)]);
   const introOf = (now) => (demo ? 1 : clamp((now - began) / Math.max(1, startAt - began - 3600), 0, 1)); // the fly-by before the start
   const me = racers.find((r) => r.kind === 'me') ?? null;
   for (const r of racers) r.others = racers.filter((o) => o !== r).map((o) => o.state);

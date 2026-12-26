@@ -23,6 +23,7 @@ export function createFx(world) {
   const ambient = createAmbient({ world, soft, hot });
 
   return {
+    meshes: [soft.mesh, hot.mesh],
     kart: karts.kart,
     forget: karts.forget,
     event: karts.event,

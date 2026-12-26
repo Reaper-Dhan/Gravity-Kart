@@ -154,5 +154,5 @@ export function createRig(info) {
     }
   }
 
-  return { bones, skeleton: new THREE.Skeleton(bones, inverses), root: bones[0], pose };
+  return { bones, inverses, root: bones[0], pose };
 }

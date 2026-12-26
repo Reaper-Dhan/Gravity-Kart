@@ -7,6 +7,7 @@ import { createRig } from './driver.js';
 import { sandbagAssets } from './sandbags.js';
 import { KARTS, PAINTS } from './catalog.js';
 import { clamp, damp, hash } from '../core/math.js';
+import { shadowOnly, forgetCaster, depthByKind } from '../core/casters.js';
 
 const STEER_LOCK = 0.38;
 const BOUNDS = new THREE.Sphere(new THREE.Vector3(0, 0.1, 0), 1.8);
@@ -93,37 +94,31 @@ export function createKartModel({ kart = KARTS[0].id, paint = PAINTS[0].id, numb
     bones.push(bone); rest.push(world);
   }
   for (let i = 0; i < bones.length; i++) if (info.bones[i].parent < 0) group.add(bones[i]);
-  const skeleton = new THREE.Skeleton(bones, rest.map((p) => new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z)));
+  const rig = createRig(assets.driver.info);
+  bones[0].add(rig.root);
+  const skeleton = new THREE.Skeleton([...bones, ...rig.bones], [...rest.map((p) => new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z)), ...rig.inverses]);
   const identity = new THREE.Matrix4();
 
-  const skinned = (geometry, material, skel) => {
+  const skinned = (geometry, material) => {
     const mesh = new THREE.SkinnedMesh(geometry, material);
-    mesh.bind(skel, identity);
+    mesh.bind(skeleton, identity);
     mesh.boundingSphere = BOUNDS.clone();
     mesh.receiveShadow = true;
     mesh.userData.shadow = false;
     group.add(mesh);
     return mesh;
   };
-  // Shadows come from coarser copies, drawn into the shadow map only: the full karts would cost a million triangles there.
-  const caster = (geometry, skel) => {
-    const mesh = skinned(geometry, shadowMaterial, skel);
-    mesh.receiveShadow = false;
-    mesh.castShadow = mesh.userData.shadow = true;
-    return mesh;
-  };
-  const detail = skinned(data.lods[0].detail, detailMaterial, skeleton);
-  const painted = skinned(data.lods[0].paint, paintMaterial, skeleton);
+  const detail = skinned(data.lods[0].detail, detailMaterial); // from the middle model on this is the whole kart, driver included
+  const painted = skinned(data.lods[0].paint, paintMaterial);
+  const driver = skinned(data.rider, driverMaterial);
 
-  const rig = createRig(assets.driver.info);
-  bones[0].add(rig.root);
-  const driver = skinned(assets.driver.parts.driver0, driverMaterial, rig.skeleton);
-
-  const casters = [caster(data.lods[1].shadow, skeleton), caster(assets.driver.parts.driver1, rig.skeleton)] // these follow the detail, one step coarser;
+  // Shadows come from a copy one step coarser, drawn into the shadow map only: the full karts would cost a million triangles there.
+  const caster = shadowOnly(depthByKind(skinned(data.lods[1].shadow, shadowMaterial)));
+  caster.receiveShadow = false;
 
   const plateMap = plateTexture(look, number, name);
   const plateMaterial = new THREE.MeshStandardMaterial({ map: plateMap, roughness: 0.32, metalness: 0 });
-  const plate = skinned(data.plate, plateMaterial, skeleton);
+  const plate = skinned(data.plate, plateMaterial);
 
   const bagShape = sandbagAssets();
   const bags = new THREE.InstancedMesh(bagShape.geometry, bagShape.material, info.bags.length);
@@ -133,6 +128,7 @@ export function createKartModel({ kart = KARTS[0].id, paint = PAINTS[0].id, numb
   }
   bags.count = 0;
   bags.castShadow = bags.receiveShadow = true;
+  depthByKind(bags);
   bags.boundingSphere = BOUNDS.clone();
   bones[0].add(bags);
 
@@ -141,7 +137,7 @@ export function createKartModel({ kart = KARTS[0].id, paint = PAINTS[0].id, numb
   const tie = info.ties.map((t) => ({ from: new THREE.Vector3(...t.inner), to: new THREE.Vector3(...t.outer), rest: new THREE.Vector3(...t.outer).sub(new THREE.Vector3(...t.inner)).normalize() }));
   const va = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   const anim = { time: seed * 20, steer: 0, tuck: 0, brake: 0, push: 0, stride: 0, lean: 0, land: 0, cheer: 0, sad: 0, back: 0, look: 0, tilt: 0, nod: 0, breath: 0, rough: 0 };
-  let speed = 0, accel = 0, air = 0, headV = 0, headX = 0, landV = 0;
+  let warm = 30, speed = 0, accel = 0, air = 0, headV = 0, headX = 0, landV = 0;
 
   function update(state, dt, extra = {}) {
     group.position.set(state.x, state.y, state.z);
@@ -199,6 +195,7 @@ export function createKartModel({ kart = KARTS[0].id, paint = PAINTS[0].id, numb
 
     rig.pose(info, anim);
     bags.count = level < 2 ? clamp(Math.round(state.bags), 0, info.bags.length) : 0;
+    bags.visible = bags.count > 0 || warm-- > 0; // drawn empty at first, so its shaders are ready before the first bag
   }
 
   function setDetail(next) {
@@ -206,13 +203,10 @@ export function createKartModel({ kart = KARTS[0].id, paint = PAINTS[0].id, numb
     if (next === level) return;
     level = next;
     detail.geometry = level ? data.lods[level].whole : data.lods[0].detail;
-    painted.visible = level < 1;
-    driver.geometry = assets.driver.parts[`driver${level}`];
-    casters[0].geometry = data.lods[Math.min(2, level + 1)].shadow;
-    casters[1].geometry = assets.driver.parts[`driver${Math.min(2, level + 1)}`];
-    casters[0].visible = level < 2; // far away the shadow is a few pixels
-    casters[1].visible = level < 1;
-    plate.visible = level < 1;
+    painted.visible = driver.visible = plate.visible = level < 1;
+    caster.geometry = data.lods[Math.min(2, level + 1)].shadow;
+    caster.userData.casts = level < 2; // far away the shadow is a few pixels
+    bags.castShadow = level < 1;
     if (lamps) lamps.group.visible = lit && level < 2;
     if (level === 2) bags.count = 0;
   }
@@ -240,7 +234,7 @@ export function createKartModel({ kart = KARTS[0].id, paint = PAINTS[0].id, numb
     dispose() {
       for (const m of [detailMaterial, paintMaterial, driverMaterial, plateMaterial]) m.dispose();
       plateMap.dispose(); bags.dispose(); lamps?.dispose(); light?.dispose();
-      skeleton.dispose(); rig.skeleton.dispose();
+      skeleton.dispose(); forgetCaster(caster);
       group.removeFromParent();
     },
   };

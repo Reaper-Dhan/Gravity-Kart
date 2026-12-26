@@ -1,5 +1,6 @@
 // Scenery handed in by the dress modules: distance culling and cell-wise instancing.
 import * as THREE from 'three';
+import { depthByKind } from '../core/casters.js';
 
 const CELL = 64;
 
@@ -39,6 +40,7 @@ export function createProps(scene) {
       });
       mesh.castShadow = castShadow;
       mesh.receiveShadow = true;
+      depthByKind(mesh);
       mesh.computeBoundingSphere();
       const c = mesh.boundingSphere.center;
       items.push({ object: mesh, x: c.x, y: c.y, z: c.z, near, far, radius: 0 });

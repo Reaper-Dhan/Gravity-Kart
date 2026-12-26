@@ -66,6 +66,7 @@ export const MOODS = {
     weather: null,
   },
   town: {
+    view: 0.75, // the night haze hides what is further off
     exposure: 1.15, toneMap: 'aces',
     sun: { azimuth: 35, elevation: 38, color: [0.42, 0.55, 0.85], intensity: 0.55, moon: true },
     env: 0.8, skyLevel: 0.05,

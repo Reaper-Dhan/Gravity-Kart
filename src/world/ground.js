@@ -231,17 +231,18 @@ export function createGround(track, mood) {
     for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) put(j * side + i, i, j);
     // how far a vertex may be from the flat triangle that would replace it, in units of what would be seen
     const tight = Math.max(0.16, size / 900);
-    const off = (m, a, b) => {
+    // slack: 1 for land seen from close by, more for the coarse version of it that is drawn from far off
+    const off = (slack) => (m, a, b) => {
       const k = (((m / side) | 0) + 1) * row + (m % side) + 1;
-      let e = Math.abs(pos[m * 3 + 1] - (pos[a * 3 + 1] + pos[b * 3 + 1]) / 2) / (ds[k] < 7 ? Math.min(tight, 0.06) : tight);
-      for (let c = 0; c < 4; c++) e = Math.max(e, Math.abs(data[m * 4 + c] - (data[a * 4 + c] + data[b * 4 + c]) / 2) / 50);
-      for (let c = 0; c < 3; c += 2) e = Math.max(e, Math.abs(nor[m * 4 + c] - (nor[a * 4 + c] + nor[b * 4 + c]) / 2) / 27);
+      let e = Math.abs(pos[m * 3 + 1] - (pos[a * 3 + 1] + pos[b * 3 + 1]) / 2) / (ds[k] < 7 ? Math.min(tight, 0.06) * Math.min(slack, 3) : tight * slack);
+      for (let c = 0; c < 4; c++) e = Math.max(e, Math.abs(data[m * 4 + c] - (data[a * 4 + c] + data[b * 4 + c]) / 2) / (50 * Math.min(slack, 2)));
+      for (let c = 0; c < 3; c += 2) e = Math.max(e, Math.abs(nor[m * 4 + c] - (nor[a * 4 + c] + nor[b * 4 + c]) / 2) / (27 * Math.min(slack, 2.5)));
       return e;
     };
-    const mesh = adapt(quads, off);
+    const mesh = adapt(quads, off(near ? 1 : 2.5)); // chunks off the road are never seen from close by
     const skirt = step * 1.6 + 0.6, count = mesh.used.length + mesh.border.reduce((n, e) => n + e.length, 0);
     const out = { pos: new Float32Array(count * 3), nor: new Int8Array(count * 4), data: new Uint8Array(count * 4) };
-    const index = mesh.index, remap = new Int32Array(verts);
+    const remap = new Int32Array(verts);
     let n = 0;
     const emit = (v, drop) => {
       out.pos.set([pos[v * 3], pos[v * 3 + 1] - drop, pos[v * 3 + 2]], n * 3);
@@ -249,22 +250,23 @@ export function createGround(track, mood) {
       return n++;
     };
     for (const v of mesh.used) remap[v] = emit(v, 0);
-    for (let i = 0; i < index.length; i++) index[i] = remap[index[i]];
     // skirts hide the cracks between neighbours; each faces outwards, so a gap always shows the neighbour's to the eye
-    mesh.border.forEach((edge, face) => {
-      const flip = face === 0 || face === 3;
-      let below = -1;
-      edge.forEach((v, i) => {
-        const under = emit(v, skirt);
-        if (i) {
-          const a = remap[edge[i - 1]], b = remap[v];
-          if (flip) index.push(a, b, below, b, under, below);
-          else index.push(a, below, b, b, below, under);
+    const under = mesh.border.map((edge) => new Map(edge.map((v) => [v, emit(v, skirt)])));
+    const faces = ({ index, border }) => {
+      const list = index.map((v) => remap[v]);
+      border.forEach((edge, face) => {
+        const flip = face === 0 || face === 3;
+        for (let i = 1; i < edge.length; i++) {
+          const a = remap[edge[i - 1]], b = remap[edge[i]], c = under[face].get(edge[i - 1]), d = under[face].get(edge[i]);
+          if (flip) list.push(a, b, c, b, d, c);
+          else list.push(a, c, b, b, c, d);
         }
-        below = under;
       });
-    });
-    return { x, z, y: y0, size, minY: minY - skirt, maxY, pos: out.pos, nor: out.nor, data: out.data, index: new Uint16Array(index) };
+      return new Uint16Array(list);
+    };
+    // The coarse version leaves out more of the same vertices.
+    const coarse = faces(adapt(quads, off(6)));
+    return { x, z, y: y0, size, minY: minY - skirt, maxY, pos: out.pos, nor: out.nor, data: out.data, index: faces(mesh), coarse };
   }
 
   // Right-triangle refinement of a (quads + 1)^2 grid: split only where leaving a vertex out would show.

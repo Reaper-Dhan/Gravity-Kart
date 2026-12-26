@@ -1,12 +1,13 @@
 // Many copies of a few models with per-copy level of detail: one instanced draw per level and part.
 import * as THREE from 'three';
+import { shadowOnly, forgetCaster, depthByKind } from '../../core/casters.js';
 
 const CELL = 48, STEP = 6;
 const TURN = 0.17, MARGIN = 0.26; // radians: how far the camera turns before a refill, and how much more than the picture is kept
 const ahead = new THREE.Vector3();
 
 // A shadow never needs the detail that is drawn, so a level casts with stand-in parts (`shadow`, else the
-// next level's) through meshes that are empty except during the shadow pass.
+// next level's) through meshes of its own that only the shadow pass draws.
 // levels: [{ parts: [{ geometry, material }], far, castShadow, shadow }] nearest first; items: [{ x, y, z, yaw, scale, color?, tilt? }]
 export function scatter(kit, levels, items) {
   if (!items.length) return;
@@ -46,11 +47,9 @@ export function scatter(kit, levels, items) {
       kit.own(geometry);
       mesh.instanceMatrix = meshes[0].instanceMatrix;
       mesh.name = 'dress-copies';
-      mesh.castShadow = true;
       mesh.frustumCulled = false;
-      mesh.count = 0;
-      mesh.onBeforeShadow = () => { mesh.count = pool.count; };
-      mesh.onAfterShadow = () => { mesh.count = 0; };
+      shadowOnly(depthByKind(mesh));
+      mesh.addEventListener('dispose', () => forgetCaster(mesh));
       root.add(mesh);
       pool.casters.push(mesh);
     }
@@ -93,7 +92,7 @@ export function scatter(kit, levels, items) {
         }
       }
     }
-    for (const pool of pools) for (const mesh of pool.casters) mesh.visible = pool.count > 0;
+    for (const pool of pools) for (const mesh of pool.casters) { mesh.count = pool.count; mesh.userData.casts = pool.count > 0; }
     for (const pool of pools) for (const mesh of pool.meshes) {
       mesh.count = pool.count;
       mesh.visible = pool.count > 0;
